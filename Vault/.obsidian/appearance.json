@@ -3,8 +3,9 @@
   "enabledCssSnippets": [
     "multi-column"
   ],
-  "theme": "",
+  "theme": "obsidian",
   "floatingNavigation": true,
-  "slidingSidebar": false,
-  "accentColor": ""
+  "accentColor": "#8A5CF5",
+  "showRibbon": true,
+  "nativeMenus": false
 }
