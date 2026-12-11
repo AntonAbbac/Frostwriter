@@ -148,6 +148,7 @@ body {
     /* Header font sizes */
     --nn-desktop-header-font-size: 13px; /* Fixed desktop header font size */
     --nn-mobile-header-font-size: 17px; /* Fixed mobile header font size */
+    --nn-tablet-header-font-size: 16px; /* Desktop header size plus the 3px mobile text increment */
     --nn-root-reorder-hint-font-size: var(--font-ui-smaller);
     --nn-root-reorder-hint-font-size-mobile: var(--font-ui-small);
 
@@ -341,7 +342,7 @@ body {
     --nn-theme-calendar-day-today-color: var(--nn-theme-calendar-day-in-month-color);
     --nn-theme-calendar-day-today-bg: var(--text-selection);
     --nn-theme-calendar-day-active-border-color: var(--interactive-accent);
-    --nn-theme-calendar-day-active-border-width: 3px;
+    --nn-theme-calendar-day-active-border-width: 2px;
 
     /* Indicators and feature images */
     --nn-theme-calendar-note-indicator-color: var(--nn-theme-foreground-faded);
@@ -355,6 +356,7 @@ body {
 
     /* -- Mobile -- */
     --nn-theme-mobile-bg: var(--mobile-sidebar-background);
+    --nn-theme-mobile-shortcuts-handle-color: var(--nn-theme-divider-border-color);
     --nn-theme-mobile-list-header-link-color: var(--link-color);
     --nn-theme-mobile-list-header-breadcrumb-color: var(--nn-theme-foreground);
     --nn-theme-mobile-list-header-breadcrumb-font-weight: 600;
@@ -370,6 +372,9 @@ body {
 .theme-dark {
     --nn-theme-pinned-shortcut-shadow-color: rgba(0, 0, 0, 0.18);
     --nn-theme-calendar-feature-image-overlay-color: rgb(0 0 0 / 0.3);
+    /* Derived from the mobile pane background instead of the divider color, because themes such as
+       Minimal set a black divider color. Deriving it keeps the handle darker than a custom pane background. */
+    --nn-theme-mobile-shortcuts-handle-color: color-mix(in srgb, var(--nn-theme-mobile-bg), #000000 50%);
 }
 /* Source: src/styles/sections/layout-base.css */
 
@@ -744,9 +749,13 @@ body {
     right: 0;
 }
 
-/* Pane divider resize handle hover state - provides visual feedback */
-.nn-resize-handle:hover {
-    background-color: var(--nn-theme-divider-resize-handle-hover-bg);
+/* Pane divider resize handle hover state - provides visual feedback. Limited to hover-capable
+   primary inputs because iOS keeps :hover on the last touched element after touch up, which
+   would keep the highlight visible until another element is tapped. */
+@media (hover: hover) {
+    .nn-resize-handle:hover {
+        background-color: var(--nn-theme-divider-resize-handle-hover-bg);
+    }
 }
 
 /* Pane divider resize handle active state - maintains visibility during resize */
@@ -819,14 +828,19 @@ body {
    ======================================================================== */
 
 /* Widen the divider hit area for touch dragging. The handle only renders in
-   dual pane mode, which is limited to tablets on mobile. */
+   dual pane mode, which is limited to tablets on mobile. The padding and content-box
+   clip keep the hover and drag highlight to the desktop's 3px line at the divider. */
 .notebook-navigator-mobile .nn-resize-handle {
     width: 12px;
+    padding-right: 9px;
+    background-clip: content-box;
 }
 
 .notebook-navigator-mobile .nn-split-container.nn-orientation-vertical .nn-resize-handle {
     width: 100%;
     height: 12px;
+    padding-right: 0;
+    padding-bottom: 9px;
 }
 
 /* Add touch-action to prevent browser gestures interfering */
@@ -975,6 +989,42 @@ body {
 .nn-pane-header .nn-pane-header-folder-note:hover {
     cursor: pointer;
     text-decoration: var(--nn-theme-navitem-folder-note-name-hover-decoration);
+}
+
+/* ========================================================================
+   Tablet Headers
+   ======================================================================== */
+
+/* Tablets render the desktop header inside the mobile layout, so it gets touch-sized buttons and the
+   24px icons and stroke of Obsidian's tablet view header. Phones render only the simple header, which
+   these selectors exclude; their actions live in the bottom toolbar. */
+.nn-mobile .nn-pane-header:not(.nn-pane-header-simple) {
+    min-height: 44px;
+    height: 44px;
+}
+
+/* The list title and the profile switcher both carry the title class. */
+.nn-mobile .nn-pane-header:not(.nn-pane-header-simple) .nn-pane-header-title {
+    font-size: var(--nn-tablet-header-font-size);
+}
+
+/* The 6px padding keeps a 24px icon in a 36px button, so a full list header gets no wider.
+   Emoji and font icons size from the inherited font size, so they match the SVG icons;
+   android-textzoom.css repeats the 24px size for Android. */
+.nn-mobile .nn-header-actions button.nn-icon-button {
+    min-width: 36px;
+    height: 36px;
+    padding: 0 6px;
+    font-size: 24px;
+}
+
+.nn-mobile .nn-header-actions .nn-icon-button svg {
+    width: 24px;
+    height: 24px;
+}
+
+.nn-mobile .nn-header-actions .nn-icon-button svg:not(.nn-vault-icon-svg) {
+    stroke-width: 1.75;
 }
 
 /* ========================================================================
@@ -1829,7 +1879,7 @@ button.nn-icon-button.nn-icon-button-active svg:not(.nn-vault-icon-svg) {
     right: 20%;
     bottom: 3px;
     height: 5px;
-    background-color: var(--nn-theme-divider-border-color);
+    background-color: var(--nn-theme-mobile-shortcuts-handle-color);
     border-radius: 3px;
     pointer-events: none;
 }
@@ -2474,6 +2524,8 @@ button.nn-icon-button.nn-navitem-hover-action-button {
 .nn-root-reorder-list {
     display: flex;
     flex-direction: column;
+    /* Same space as the list spacer between sections in the navigation tree */
+    gap: 8px;
     margin: 0;
     padding: 0;
 }
@@ -2482,6 +2534,14 @@ button.nn-icon-button.nn-navitem-hover-action-button {
     display: flex;
     flex-direction: column;
     position: relative;
+}
+
+/* A dragged folder carries its expanded subfolders; it stays opaque and on top so siblings
+   sliding into place pass beneath it */
+.nn-root-reorder-branch--dragging {
+    position: relative;
+    z-index: 1;
+    background-color: var(--nn-theme-nav-bg);
 }
 
 .nn-root-reorder-item {
@@ -2496,13 +2556,29 @@ button.nn-icon-button.nn-navitem-hover-action-button {
     font-weight: var(--nn-theme-navitem-custom-color-name-font-weight);
 }
 
+/* A sort indicator box as wide as a section arrow button, so it centers under the down arrow */
+.nn-root-reorder-item .nn-navitem-count {
+    min-width: 28px;
+    margin-inline-end: 0;
+}
+
+/* The manual order icon sits in the count badge at the badge's text size */
+.nn-root-reorder-manual-badge > span {
+    display: flex;
+}
+
+.nn-root-reorder-manual-badge svg {
+    width: var(--nn-navitem-count-font-size);
+    height: var(--nn-navitem-count-font-size);
+}
+
 .nn-root-reorder-item--missing .nn-shortcut-label {
     text-decoration: line-through;
     color: var(--nn-theme-foreground-muted);
 }
 
 .nn-root-reorder-actions {
-    margin-top: 0.75rem;
+    margin-block: 0.75rem;
     display: flex;
     justify-content: center;
 }
@@ -2543,7 +2619,6 @@ button.nn-icon-button.nn-navitem-hover-action-button {
 
 .nn-root-reorder-section-controls {
     display: flex;
-    gap: 0.25rem;
 }
 
 .nn-root-reorder-section-button {
@@ -3045,6 +3120,9 @@ button.nn-navigation-calendar-year-label {
     aspect-ratio: 16 / 9;
 }
 
+/* No overflow clip, because the active outline and the feature-image overlay extend 0.5px past the cell; clipping them
+   cuts each side by a different amount as the cell's subpixel position changes, so the outline's thickness changes on resize.
+   Labels without feature images clip and truncate themselves. */
 button.nn-navigation-calendar-year-month {
     position: relative;
     background-color: transparent;
@@ -3056,8 +3134,6 @@ button.nn-navigation-calendar-year-month {
     padding: 6px;
     text-align: center;
     white-space: nowrap;
-    text-overflow: ellipsis;
-    overflow: hidden;
     font-variant-numeric: tabular-nums;
     display: flex;
     align-items: center;
@@ -4915,6 +4991,116 @@ button.nn-navigation-calendar-day {
     height: min(24px, 42%);
     color: var(--nn-theme-foreground-muted);
 }
+/* Source: src/styles/sections/list-presentations.css */
+/* ========================================================================
+   Presentation Rows
+   ======================================================================== */
+
+/* MarkdownPoint presentations in the list pane: the slides.md row shows a cover slide below its file name and
+   the presentation.mdpoint row shows the theme, slide count and slide size. Both rows have fixed heights that
+   getPresentationRowHeight in src/utils/listPaneMeasurements.ts mirrors, so a change here must change it too. */
+
+/* The cover background, text and muted colors come from the presentation's theme as inline custom properties;
+   Obsidian's colors apply until the theme files are readable. */
+.nn-presentation-cover {
+    flex-shrink: 0;
+    box-sizing: border-box;
+    height: 144px;
+    margin-top: 6px;
+    padding: 12px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow: hidden;
+    border-radius: 6px;
+    background-color: var(--nn-presentation-cover-bg, var(--background-secondary));
+    color: var(--nn-presentation-cover-text, var(--text-normal));
+    /* A hairline in the cover's own text color separates light covers from a light list background */
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nn-presentation-cover-text, var(--text-normal)) 10%, transparent);
+}
+
+.nn-presentation-cover-eyebrow,
+.nn-presentation-cover-date {
+    flex-shrink: 0;
+    overflow: hidden;
+    font-size: var(--nn-file-small-size-mobile, var(--nn-file-small-size));
+    line-height: var(--nn-file-single-text-line-height);
+    color: var(--nn-presentation-cover-muted, var(--text-muted));
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* The eyebrow takes the free space below it, so the title and date sit at the bottom and long titles grow upward */
+.nn-presentation-cover-eyebrow {
+    margin-bottom: auto;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+/* Three title lines fill the cover between the eyebrow and the date at the desktop font size */
+.nn-presentation-cover-title {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: calc(var(--nn-file-name-size-mobile, var(--nn-file-name-size)) * 1.5);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+}
+
+/* The larger mobile title fits two lines, otherwise the date is cut off at the bottom of the cover */
+.nn-mobile .nn-presentation-cover-title {
+    -webkit-line-clamp: 2;
+}
+
+/* Centered Title layouts stack the eyebrow, title and date above the lower part of the cover */
+.nn-presentation-cover[data-align='center'] {
+    justify-content: flex-end;
+    align-items: center;
+    padding-bottom: 24px;
+    text-align: center;
+}
+
+.nn-presentation-cover[data-align='center'] .nn-presentation-cover-eyebrow {
+    margin-bottom: 0;
+}
+
+.nn-presentation-cover[data-align='center'] .nn-presentation-cover-title {
+    -webkit-line-clamp: 2;
+}
+
+/* Three single-line rows of label and value, matching the list's metadata lines */
+.nn-presentation-details {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0 12px;
+    margin: 0;
+    font-size: var(--nn-file-small-size-mobile, var(--nn-file-small-size));
+    line-height: var(--nn-file-single-text-line-height);
+}
+
+.nn-presentation-details dt {
+    color: var(--nn-theme-file-date-color);
+}
+
+.nn-presentation-details dd {
+    overflow: hidden;
+    margin: 0;
+    color: var(--nn-theme-file-preview-color);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.nn-file.nn-selected .nn-presentation-details dt {
+    color: var(--nn-selected-file-date-color);
+}
+
+.nn-file.nn-selected .nn-presentation-details dd {
+    color: var(--nn-selected-file-preview-color);
+}
 /* Source: src/styles/sections/list-group-headers.css */
 
 /* ========================================================================
@@ -5160,23 +5346,40 @@ button.nn-navigation-calendar-day {
     align-items: center;
 }
 
-.nn-list-group-header-folder-segment {
+/* Parent folders get the width the closest folder leaves and shrink to nothing when it needs all of it.
+   The base direction is reversed from the interface (rtl-support.css flips it in RTL), which moves the
+   overflow and its ellipsis to the start of the path, so the folders nearest the closest folder stay visible. */
+.nn-list-group-header-path-parents {
     flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    direction: rtl;
 }
 
-.nn-list-group-header-folder-segment:not(:last-child) {
-    flex-shrink: 0;
+/* Restores the interface direction inside the reversed span; without the isolate, the bidi algorithm
+   would lay the folders and separators out right to left. */
+.nn-list-group-header-path-parents-content {
+    direction: ltr;
+    unicode-bidi: isolate;
 }
 
-.nn-list-group-header-folder-segment:last-child {
-    flex: 1 1 auto;
+/* Isolates each folder name, as the flex items did before, so a name in a right-to-left script
+   cannot merge with its neighbors across a separator and swap places with them. */
+.nn-list-group-header-path-parents-content .nn-list-group-header-folder-segment {
+    unicode-bidi: isolate;
+}
+
+/* The closest folder never shrinks before the parent folders; it ends in an ellipsis only when it alone
+   is wider than the header. */
+.nn-list-group-header-path > .nn-list-group-header-folder-segment {
+    flex: 0 0 auto;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .nn-list-group-header-path-separator {
-    flex: 0 0 auto;
     padding-inline: 4px;
 }
 
@@ -5463,6 +5666,15 @@ button.nn-list-group-header-collapse-button .nn-list-group-header-icon {
     pointer-events: none;
 }
 
+/* A selected note shortcut takes the file selection colors while the list pane has focus, because clicking it in dual
+   pane mode moves focus there. The row then shows as active, like a clicked folder shortcut, while delete and rename act
+   on that note. With navigation focus, as in single pane mode, the navigation selection colors apply, so the row stays
+   active there too. */
+.nn-split-container[data-focus-pane='files'] .nn-navitem.nn-selected[data-nav-item-type='note']::after {
+    background-color: var(--nn-selected-file-bg-color);
+    box-shadow: inset 0 0 0 var(--nn-theme-file-border-width) var(--nn-selected-file-border-color);
+}
+
 .nn-navitem.nn-selected > .nn-navitem-content {
     position: relative;
     z-index: 2;
@@ -5492,8 +5704,14 @@ button.nn-list-group-header-collapse-button .nn-list-group-header-icon {
     color: var(--nn-selected-navitem-name-color);
 }
 
-.nn-navitem.nn-selected[data-nav-item-type='note'] .nn-navitem-name {
+/* A selected note shortcut follows the file selection while the list pane has focus (see state-selection.css) */
+.nn-split-container[data-focus-pane='files'] .nn-navitem.nn-selected[data-nav-item-type='note'] .nn-navitem-name {
     color: var(--nn-selected-file-name-color);
+}
+
+/* Matches the icon of a selected file in the list, which keeps one color in both pane focus states */
+.nn-split-container[data-focus-pane='files'] .nn-navitem.nn-selected[data-nav-item-type='note'] .nn-navitem-icon {
+    color: var(--nn-theme-navitem-selected-icon-color);
 }
 
 .nn-navitem.nn-selected .nn-navitem-count {
@@ -6400,7 +6618,7 @@ body.nn-resizing {
     margin-bottom: 16px;
 }
 
-/* Release banner image */
+/* Release banner image or video */
 .nn-whats-new-banner {
     position: relative;
     display: block;
@@ -6419,7 +6637,7 @@ body.nn-resizing {
     outline-offset: 2px;
 }
 
-.nn-whats-new-banner-image {
+.nn-whats-new-banner-media {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -6427,29 +6645,8 @@ body.nn-resizing {
     object-fit: cover;
 }
 
-/* Release video */
-.nn-whats-new-video-frame {
-    position: relative;
-    display: block;
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    overflow: hidden;
-    border-radius: 8px;
-    background: var(--background-secondary);
-    border: 1px solid var(--background-modifier-border);
-    margin-bottom: 12px;
-}
-
-.nn-whats-new-video {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    background: #000000;
-}
-
-.nn-whats-new-video-open {
+/* Marks a linked banner; the whole banner is the link */
+.nn-whats-new-banner-link-icon {
     position: absolute;
     top: 8px;
     right: 8px;
@@ -6464,20 +6661,9 @@ body.nn-resizing {
     border: 1px solid var(--background-modifier-border);
     border-radius: 6px;
     opacity: 0.9;
-    text-decoration: none;
 }
 
-.nn-whats-new-video-open:hover {
-    color: var(--text-normal);
-    background: var(--background-secondary);
-}
-
-.nn-whats-new-video-open:focus-visible {
-    outline: 2px solid var(--interactive-accent);
-    outline-offset: 2px;
-}
-
-.nn-whats-new-video-open svg {
+.nn-whats-new-banner-link-icon svg {
     width: 16px;
     height: 16px;
 }
@@ -7224,6 +7410,232 @@ body.nn-resizing {
 .is-mobile .modal.nn-settings-transfer-modal .nn-settings-transfer-editor {
     min-height: 220px;
 }
+/* Source: src/styles/sections/modal-rainbow-themes.css */
+
+/* ========================================================================
+   Rainbow Themes Modal and Settings Swatches
+   ======================================================================== */
+
+.modal.nn-rainbow-themes-modal .modal-content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--size-2-2);
+}
+
+.nn-rainbow-themes-heading {
+    margin-top: var(--size-2-2);
+    color: var(--text-muted);
+    font-size: var(--font-ui-small);
+    font-weight: var(--font-semibold);
+}
+
+.nn-rainbow-themes-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--size-2-1);
+}
+
+.nn-rainbow-themes-row {
+    display: flex;
+    align-items: center;
+    gap: var(--size-2-3);
+}
+
+/* Theme gradient preview, shared by the theme list and the settings rows */
+.nn-rainbow-theme-swatch {
+    flex-shrink: 0;
+    width: 96px;
+    height: 20px;
+    border: 1px solid var(--background-modifier-border);
+    border-radius: var(--radius-s);
+}
+
+.nn-rainbow-section-swatch {
+    width: 64px;
+}
+
+.nn-rainbow-section-swatch-empty {
+    visibility: hidden;
+}
+
+.nn-rainbow-themes-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.nn-rainbow-themes-actions {
+    display: flex;
+    flex-shrink: 0;
+    gap: var(--size-1-5);
+}
+
+/* ========================================================================
+   Rainbow Theme Editor Modal
+   ======================================================================== */
+
+.nn-rainbow-theme-editor-colors {
+    display: flex;
+    flex-direction: column;
+    gap: var(--size-4-2);
+    padding: var(--size-4-3) 0;
+    border-top: 1px solid var(--background-modifier-border);
+}
+
+.nn-rainbow-theme-editor-colors-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--size-2-3);
+}
+
+.nn-rainbow-theme-editor-colors-title {
+    font-weight: var(--font-semibold);
+}
+
+.nn-rainbow-theme-editor-variant-switch {
+    display: flex;
+    gap: var(--size-2-1);
+}
+
+.nn-rainbow-theme-editor-variant-switch button.is-active {
+    background-color: var(--interactive-accent);
+    color: var(--text-on-accent);
+}
+
+.nn-rainbow-theme-editor-actions {
+    display: flex;
+    gap: var(--size-1-5);
+    margin-inline-start: auto;
+}
+
+/* Stop positions, handle offsets and arrow keys all run left to right, including in right-to-left layouts.
+   The side margins keep half of a handle at 0% or 100% from reaching past the modal content. */
+.nn-rainbow-gradient-ramp {
+    position: relative;
+    margin: 0 9px;
+    padding-bottom: 12px;
+    direction: ltr;
+}
+
+.nn-rainbow-gradient-track {
+    height: 24px;
+    border: 1px solid var(--background-modifier-border);
+    border-radius: var(--radius-s);
+    cursor: copy;
+    touch-action: none;
+}
+
+.nn-rainbow-gradient-handles {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 24px;
+    pointer-events: none;
+}
+
+/* Drags use pointer capture, so touch-action stops mobile scrolling from taking over a handle drag */
+.nn-rainbow-gradient-handle {
+    position: absolute;
+    top: 100%;
+    width: 18px;
+    height: 18px;
+    min-width: 0;
+    padding: 0;
+    border: 2px solid var(--background-primary);
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px var(--background-modifier-border-hover);
+    transform: translate(-50%, -50%);
+    cursor: grab;
+    pointer-events: auto;
+    touch-action: none;
+}
+
+.nn-rainbow-gradient-handle.is-selected {
+    z-index: 1;
+    box-shadow: 0 0 0 2px var(--interactive-accent);
+}
+
+.nn-rainbow-gradient-handle:focus-visible {
+    box-shadow: 0 0 0 3px var(--interactive-accent);
+}
+
+.nn-rainbow-theme-editor-selected {
+    display: flex;
+    align-items: center;
+    gap: var(--size-2-3);
+}
+
+.nn-rainbow-theme-editor-selected-label {
+    color: var(--text-muted);
+}
+
+.nn-rainbow-theme-editor-position {
+    display: flex;
+    align-items: center;
+    gap: var(--size-2-1);
+    margin-inline-start: auto;
+}
+
+.nn-rainbow-theme-editor-position input {
+    width: 72px;
+}
+
+.nn-rainbow-theme-preview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--size-2-2);
+}
+
+.nn-rainbow-theme-preview-title {
+    font-weight: var(--font-semibold);
+}
+
+.nn-rainbow-theme-preview-surface {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--size-4-3);
+    padding: var(--size-4-2);
+    border: 1px solid var(--background-modifier-border);
+    border-radius: var(--radius-m);
+}
+
+/* Fixed surfaces show the light or dark colors being edited, whichever appearance Obsidian is using */
+.nn-rainbow-theme-preview-light {
+    background-color: #ffffff;
+    color: #222222;
+}
+
+.nn-rainbow-theme-preview-dark {
+    background-color: #1e1e1e;
+    color: #dadada;
+}
+
+.nn-rainbow-theme-preview-column {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.nn-rainbow-theme-preview-heading {
+    margin-bottom: var(--size-2-1);
+    font-size: var(--font-ui-smaller);
+    opacity: 0.7;
+}
+
+.nn-rainbow-theme-preview-row {
+    padding: 2px var(--size-2-2);
+    overflow: hidden;
+    border-radius: var(--radius-s);
+    font-size: var(--font-ui-small);
+    font-weight: var(--font-semibold);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 /* Source: src/styles/sections/layout-virtual-list.css */
 
 /* ========================================================================
@@ -7298,21 +7710,6 @@ body.nn-resizing {
     margin-top: 0;
 }
 
-.nn-settings-legacy-titlebar {
-    padding-inline: 0;
-}
-
-.nn-settings-legacy-titlebar .setting-item-name {
-    display: flex;
-    align-items: center;
-    gap: var(--size-2-2);
-}
-
-.nn-settings-legacy-page-link:focus-visible {
-    outline: 2px solid var(--background-modifier-border-focus);
-    outline-offset: -2px;
-}
-
 /* Utility class for conditionally hidden settings */
 .nn-setting-hidden {
     display: none;
@@ -7321,6 +7718,11 @@ body.nn-resizing {
 .nn-setting-warning {
     color: var(--text-error);
     font-weight: 600;
+}
+
+/* Separates warnings when several apply to one setting */
+.nn-setting-warning-message + .nn-setting-warning-message {
+    margin-top: var(--size-4-1);
 }
 
 .nn-setting-template-tokens,
@@ -7751,106 +8153,354 @@ button.nn-youtube-button svg {
 .nn-slider-control input[type='range'] {
     flex: 0 0 100px;
 }
+/* Source: src/styles/sections/settings-markdownpoint-banner.css */
 
-.nn-slider-value {
-    flex: 0 0 48px;
-    font-size: var(--font-ui-smaller);
-    color: var(--nn-theme-foreground-muted);
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-}
+/* ========================================================================
+   MarkdownPoint banner at the top of the settings start page
+   ======================================================================== */
 
-/* Cards linking to the author's other plugins on the settings start page */
-.setting-item.nn-plugin-cards {
-    display: block;
-}
-
-/* One column when the settings pane is narrow, because the description needs the width */
-.nn-plugin-card-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(16em, 1fr));
-    gap: var(--size-4-2);
-    margin-top: var(--size-4-2);
-}
-
-/* A button so the whole card can be reached from the keyboard. The declarations before the
-   layout undo the button styling a theme applies. */
-.nn-plugin-card {
-    height: auto;
-    padding: var(--size-4-3);
-    background-color: var(--background-secondary);
+/* Both settings pages render the banner as the only row of its own group, without the group's frame */
+.setting-group.nn-markdownpoint-group > .setting-items {
+    padding: 0;
+    border: none;
+    background: none;
     box-shadow: none;
-    text-align: start;
-    white-space: normal;
-    display: flex;
-    align-items: flex-start;
-    gap: var(--size-4-3);
-    width: 100%;
-    border: 1px solid var(--background-modifier-border);
-    border-radius: var(--radius-m);
-    cursor: pointer;
 }
 
-.nn-plugin-card:hover {
-    border-color: var(--background-modifier-border-hover);
-    background-color: var(--background-modifier-hover);
+/* Matches Obsidian's `.setting-group .setting-item:not(.setting-item-heading)` row rule, which it must outrank */
+.setting-group.nn-markdownpoint-group .setting-item.nn-markdownpoint-setting {
+    display: block;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
 }
 
-.nn-plugin-card-icon {
+.nn-markdownpoint-setting > .setting-item-info,
+.nn-markdownpoint-setting > .setting-item-control {
+    display: none;
+}
+
+/* The design's own colors are set inline (canvas, surface, text, muted, accent), so the banner
+   looks the same in light and dark themes. Mandarin is MarkdownPoint's brand color. */
+.nn-markdownpoint-banner {
+    --nn-markdownpoint-mandarin-500: #fa7b26;
+    --nn-markdownpoint-mandarin-600: #f2641f;
+    --nn-markdownpoint-point: var(--nn-markdownpoint-mandarin-600);
+    --nn-markdownpoint-edge: rgba(0, 0, 0, 0.08);
+    --nn-markdownpoint-drop: rgba(40, 30, 20, 0.28);
+    container-type: inline-size;
+}
+
+/* The row holds a light and a dark banner with the same message; only the one for Obsidian's current
+   theme shows, so switching between light and dark swaps the design while settings are open.
+   display: none also takes the other banner out of the tab order and the accessibility tree. */
+.theme-dark .nn-markdownpoint-banner:not(.nn-markdownpoint-banner-dark),
+.theme-light .nn-markdownpoint-banner-dark {
+    display: none;
+}
+
+.nn-markdownpoint-banner-dark {
+    --nn-markdownpoint-point: var(--nn-markdownpoint-mandarin-500);
+    --nn-markdownpoint-edge: rgba(255, 255, 255, 0.1);
+    --nn-markdownpoint-drop: rgba(0, 0, 0, 0.55);
+}
+
+/* A shade off the slide's canvas, so the slide reads as an object lying on it. The corners follow
+   Obsidian's settings cards, which are rounder on mobile and drawn as a superellipse on macOS. The file,
+   the slide and the text sit together as one group, centered with equal space on both sides. */
+.nn-markdownpoint-strip {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
-    flex: 0 0 auto;
-    width: var(--size-4-8);
-    height: var(--size-4-8);
-    border-radius: var(--radius-m);
-    background-color: var(--background-primary);
-    color: var(--text-accent);
-}
-
-/* min-width lets a long word wrap instead of stretching the card past its column */
-.nn-plugin-card-details {
-    display: flex;
-    flex-direction: column;
-    gap: var(--size-2-1);
-    min-width: 0;
-}
-
-.nn-plugin-card-name {
-    color: var(--text-normal);
-    font-size: var(--font-ui-small);
-    font-weight: var(--font-semibold);
-    line-height: 1.3;
-}
-
-/* One line whatever the language, cut with an ellipsis, so every card is the same height */
-.nn-plugin-card-description {
-    color: var(--text-muted);
-    font-size: var(--font-ui-smaller);
-    line-height: 1.4;
-    white-space: nowrap;
+    gap: 28px;
+    min-height: 80px;
+    padding-inline: 16px;
     overflow: hidden;
-    text-overflow: ellipsis;
+    border-radius: var(--setting-items-radius);
+    corner-shape: var(--corner-shape);
+    background: color-mix(in srgb, var(--nn-markdownpoint-canvas) 93%, var(--nn-markdownpoint-text));
+    box-shadow: inset 0 0 0 1px var(--nn-markdownpoint-edge);
+    color: var(--nn-markdownpoint-text);
+    font-family: var(--font-interface);
+    cursor: pointer;
 }
 
-/* Sits at the far edge, the way Obsidian marks a row that opens somewhere else. It keeps to
-   the middle of the card while the icon and the name line up at the top. */
-.nn-plugin-card-arrow {
+/* Tinted under a mouse pointer only, so a tap on a touch screen leaves no tint behind */
+@media (hover: hover) {
+    .nn-markdownpoint-strip:hover {
+        background: color-mix(in srgb, var(--nn-markdownpoint-canvas) 89%, var(--nn-markdownpoint-text));
+    }
+}
+
+.nn-markdownpoint-strip:focus-visible {
+    outline: 2px solid var(--interactive-accent);
+    outline-offset: 2px;
+}
+
+/* The Markdown file, tucked behind the slide it makes */
+.nn-markdownpoint-visual {
+    position: relative;
+    flex: none;
+    align-self: stretch;
+    width: 226px;
+}
+
+.nn-markdownpoint-file {
+    position: absolute;
+    inset-inline-start: 0;
+    top: 9px;
+    width: 150px;
+    height: 66px;
+    padding: 6px 8px 0;
+    overflow: hidden;
+    border-radius: 5px;
+    background: var(--nn-markdownpoint-surface);
+    box-shadow:
+        0 0 0 1px var(--nn-markdownpoint-edge),
+        0 4px 12px -6px var(--nn-markdownpoint-drop);
+    color: var(--nn-markdownpoint-muted);
+    transform: rotate(-2deg);
+}
+
+.nn-markdownpoint-file-name {
+    margin-bottom: 3px;
+    font-size: 8px;
+    font-weight: var(--font-semibold);
+    letter-spacing: 0.02em;
+    opacity: 0.7;
+}
+
+/* Lines wrap where the slide starts to cover the card */
+.nn-markdownpoint-file-text {
+    width: 90px;
+    font-family: var(--font-monospace);
+    font-size: 8px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* Markdown marks at reduced strength, as MarkdownPoint draws them */
+.nn-markdownpoint-mark {
+    color: var(--nn-markdownpoint-mandarin-500);
+    opacity: 0.45;
+}
+
+.nn-markdownpoint-highlight {
+    color: var(--nn-markdownpoint-accent);
+    font-weight: var(--font-bold);
+}
+
+.nn-markdownpoint-slide {
+    position: absolute;
+    inset-inline-end: 0;
+    top: 50%;
+    display: block;
+    width: 128px;
+    max-width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    border-radius: 4px;
+    box-shadow:
+        0 0 0 1px var(--nn-markdownpoint-edge),
+        0 8px 18px -6px var(--nn-markdownpoint-drop);
+    transform: translateY(-50%);
+}
+
+/* Dark designs dim the file and the slide, which would otherwise stand out brighter than the
+   banner's own text */
+.nn-markdownpoint-banner-dark .nn-markdownpoint-file,
+.nn-markdownpoint-banner-dark .nn-markdownpoint-slide {
+    filter: brightness(0.65);
+}
+
+/* The three lines are centered on each other, and the column is only as wide as its widest line, so the
+   group centers as a whole. Their spacing is set per line rather than
+   with a gap, so the space from each line's baseline to the next line's capitals comes out equal (the
+   wordmark line is read by its text, not by the bird that reaches below it), and the padding puts as much
+   space above the wordmark as below the subtext's baseline. */
+.nn-markdownpoint-copy {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+    padding-block: 14px 10px;
+    text-align: center;
+}
+
+/* The wordmark and the link icon, always on one line so the banner keeps its height */
+.nn-markdownpoint-brand {
     display: flex;
     align-items: center;
-    align-self: center;
-    flex: 0 0 auto;
-    margin-inline-start: auto;
-    color: var(--text-faint);
+    justify-content: center;
+    min-width: 0;
+    max-width: 100%;
+    margin-bottom: 3px;
 }
 
-.nn-plugin-card-arrow .svg-icon {
-    width: var(--icon-s);
-    height: var(--icon-s);
+/* The wordmark keeps its own width instead of stretching across the column */
+.nn-markdownpoint-wordmark {
+    display: block;
+    flex: none;
+    width: auto;
+    height: 17px;
 }
 
-.nn-plugin-card:hover .nn-plugin-card-arrow {
-    color: var(--text-muted);
+/* Obsidian sizes the icon's SVG from --icon-size and mirrors it in right-to-left languages */
+.nn-markdownpoint-link-icon {
+    --icon-size: 11px;
+    --icon-stroke: 2px;
+    display: flex;
+    flex: none;
+    margin-inline-start: 5px;
+    color: var(--nn-markdownpoint-muted);
+}
+
+/* Beside the file and slide, the headline and subtext shrink with the room they have instead of wrapping
+   onto a second line, which would make the banner taller. 286px is the strip's inline padding (32px), its
+   gap (28px) and the visual (226px). The divisors, 20.5em and 24.7em, are just over the widest headline and
+   subtext of any language in the system interface fonts (20.0em and 24.3em in Segoe UI), so every line fits
+   on one line. The line heights stay those of the full-size text, which keeps the height fixed. An
+   interface font wider than the divisors allow, such as Verdana, wraps instead of running into the slide.
+   The shrinking sizes are in the @supports block below, so iOS 15 keeps the fixed sizes. */
+.nn-markdownpoint-headline {
+    font-size: 15px;
+    font-weight: var(--font-bold);
+    line-height: calc(15px * 1.2);
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+}
+
+/* The point at the end of a headline is MarkdownPoint's signature mandarin */
+.nn-markdownpoint-point {
+    color: var(--nn-markdownpoint-point);
+}
+
+.nn-markdownpoint-subtext {
+    margin-top: 5px;
+    color: var(--nn-markdownpoint-muted);
+    font-size: 12px;
+    line-height: calc(12px * 1.35);
+    text-wrap: balance;
+}
+
+/* Obsidian's mobile apps set larger text throughout, so the banner's text grows with it. The spacing
+   below keeps the three lines evenly spaced at these sizes. */
+.is-mobile .nn-markdownpoint-brand {
+    margin-bottom: 4px;
+}
+
+.is-mobile .nn-markdownpoint-wordmark {
+    height: 20px;
+}
+
+.is-mobile .nn-markdownpoint-link-icon {
+    --icon-size: 13px;
+}
+
+.is-mobile .nn-markdownpoint-headline {
+    font-size: 18px;
+    line-height: calc(18px * 1.2);
+}
+
+.is-mobile .nn-markdownpoint-subtext {
+    margin-top: 4.5px;
+    font-size: 14px;
+    line-height: calc(14px * 1.35);
+}
+
+/* iOS 15's WebKit has no container units, so it skips this block and keeps the fixed sizes above. The block
+   comes after the fixed sizes so its own sizes win, and before the container queries so theirs win
+   in narrower panes. */
+@supports (width: 1cqi) {
+    .nn-markdownpoint-headline {
+        font-size: min(15px, (100cqi - 286px) / 20.5);
+    }
+
+    .nn-markdownpoint-subtext {
+        font-size: min(12px, (100cqi - 286px) / 24.7);
+    }
+
+    .is-mobile .nn-markdownpoint-headline {
+        font-size: min(18px, (100cqi - 286px) / 20.5);
+    }
+
+    .is-mobile .nn-markdownpoint-subtext {
+        font-size: min(14px, (100cqi - 286px) / 24.7);
+    }
+}
+
+/* Medium panes drop the file and keep the slide, which leaves the text 188px less than the banner's
+   width: the strip's inline padding, its gap and the slide (128px) */
+@container (max-width: 580px) {
+    .nn-markdownpoint-visual {
+        width: 128px;
+    }
+
+    .nn-markdownpoint-file {
+        display: none;
+    }
+
+    .nn-markdownpoint-headline {
+        font-size: min(15px, (100cqi - 188px) / 20.5);
+    }
+
+    .nn-markdownpoint-subtext {
+        font-size: min(12px, (100cqi - 188px) / 24.7);
+    }
+}
+
+/* Mobile text is larger, so tablets drop the file sooner */
+@container (max-width: 640px) {
+    .is-mobile .nn-markdownpoint-visual {
+        width: 128px;
+    }
+
+    .is-mobile .nn-markdownpoint-file {
+        display: none;
+    }
+
+    .is-mobile .nn-markdownpoint-headline {
+        font-size: min(18px, (100cqi - 188px) / 20.5);
+    }
+
+    .is-mobile .nn-markdownpoint-subtext {
+        font-size: min(14px, (100cqi - 188px) / 24.7);
+    }
+}
+
+/* Narrow panes, such as phones, drop the slide too and show only the three lines, each kept on one line,
+   so the banner has the same height as beside the slide at every width */
+@container (max-width: 480px) {
+    .nn-markdownpoint-visual {
+        display: none;
+    }
+
+    /* The text shrinks with the same divisors as beside the slide, with the whole banner but the strip's
+       inline padding (32px) as its room, and never wraps, since a second line would change the height */
+    .nn-markdownpoint-headline,
+    .nn-markdownpoint-subtext {
+        white-space: nowrap;
+    }
+
+    .nn-markdownpoint-headline {
+        font-size: min(15px, (100cqi - 32px) / 20.5);
+    }
+
+    .nn-markdownpoint-subtext {
+        font-size: min(12px, (100cqi - 32px) / 24.7);
+    }
+
+    .is-mobile .nn-markdownpoint-headline {
+        font-size: min(18px, (100cqi - 32px) / 20.5);
+    }
+
+    .is-mobile .nn-markdownpoint-subtext {
+        font-size: min(14px, (100cqi - 32px) / 24.7);
+    }
 }
 /* Source: src/styles/sections/settings-sponsor-button.css */
 
@@ -7898,6 +8548,30 @@ button.nn-youtube-button svg {
     border: none;
     padding: 0;
     margin-top: 0;
+}
+/* Source: src/styles/sections/settings-third-party-licenses.css */
+
+/* ========================================================================
+   Third-Party Licenses Section
+   ======================================================================== */
+
+/* The license text replaces the setting row, so the row drops its own chrome */
+.nn-third-party-licenses.setting-item {
+    border: none;
+    padding: 0;
+}
+
+/* License notices keep their line breaks and wrap on narrow screens; the settings page scrolls them */
+.nn-third-party-licenses-text {
+    padding: var(--size-4-3);
+    border-radius: var(--radius-s);
+    background-color: var(--background-secondary);
+    color: var(--text-muted);
+    font-size: var(--font-ui-smaller);
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
 }
 /* Source: src/styles/sections/modal-color-picker.css */
 
@@ -9296,6 +9970,18 @@ body.is-phone .notebook-navigator-android .nn-split-container {
    redefines variables and would override inline styles on the outer container.
    ======================================================================== */
 
+/* Hidden probe that androidFontScale.ts measures to detect the textZoom factor. Its height equals the
+   rendered font size only with line-height 1 and a single unwrapped line. */
+.nn-android-font-probe {
+    position: absolute;
+    visibility: hidden;
+    pointer-events: none;
+    width: auto;
+    height: auto;
+    line-height: 1;
+    white-space: nowrap;
+}
+
 /* Override line-height variables with compensated values
    Note: We use a reciprocal variable for division since calc(x / var) can have issues */
 .notebook-navigator-android .nn-mobile {
@@ -9328,6 +10014,13 @@ body.is-phone .notebook-navigator-android .nn-split-container {
 .notebook-navigator-android .nn-mobile .nn-emoji-icon,
 .notebook-navigator-android .nn-mobile .nn-iconfont {
     font-size: calc(var(--nn-file-icon-size-mobile, var(--nn-file-icon-size)) * var(--nn-android-font-scale-reciprocal, 1));
+}
+
+/* Tablet header buttons use 24px icons (ui-headers.css). Without this override, the general icon
+   rule above sizes their emoji and font icons to the file icon size instead. */
+.notebook-navigator-android .nn-mobile .nn-header-actions .nn-icon-button .nn-emoji-icon,
+.notebook-navigator-android .nn-mobile .nn-header-actions .nn-icon-button .nn-iconfont {
+    font-size: calc(24px * var(--nn-android-font-scale-reciprocal, 1));
 }
 
 /* Task indicators are smaller than file icons, so preserve their 80% size while compensating
@@ -9377,6 +10070,16 @@ body.is-phone .notebook-navigator-android .nn-split-container {
 .mod-rtl .nn-file-name,
 .mod-rtl .nn-file-preview {
     text-align: right;
+}
+
+/* Group header parent folders keep their base direction reversed from the workspace, so their overflow
+   and ellipsis stay at the start of the path (list-group-headers.css). */
+.mod-rtl .nn-list-group-header-path-parents {
+    direction: ltr;
+}
+
+.mod-rtl .nn-list-group-header-path-parents-content {
+    direction: rtl;
 }
 
 /* Bidi-safe text runs */
@@ -10832,7 +11535,7 @@ settings:
         title: Selection outline thickness
         description: Border width for active calendar outlines.
         type: variable-number-slider
-        default: 3
+        default: 2
         format: px
         min: 1
         max: 4
@@ -10911,6 +11614,14 @@ settings:
         id: nn-theme-mobile-bg
         title: Pane background
         description: Background color of navigation and list panes on mobile.
+        type: variable-themed-color
+        format: hex
+        default-light: '#'
+        default-dark: '#'
+    -
+        id: nn-theme-mobile-shortcuts-handle-color
+        title: Pinned shortcuts resize handle color
+        description: Color of the handle below pinned shortcuts on mobile.
         type: variable-themed-color
         format: hex
         default-light: '#'
