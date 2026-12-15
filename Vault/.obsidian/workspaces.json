@@ -35,52 +35,6 @@
         "type": "mobile-drawer",
         "children": [
           {
-            "id": "49fd979324dd7dde",
-            "type": "leaf",
-            "state": {
-              "type": "search",
-              "state": {
-                "query": "",
-                "matchingCase": false,
-                "explainSearch": false,
-                "collapseAll": false,
-                "extraContext": false,
-                "sortOrder": "alphabetical"
-              },
-              "icon": "lucide-search",
-              "title": "Search"
-            }
-          },
-          {
-            "id": "34596c3021e15501",
-            "type": "leaf",
-            "state": {
-              "type": "all-properties",
-              "state": {
-                "sortOrder": "frequency",
-                "showSearch": false,
-                "searchQuery": ""
-              },
-              "icon": "lucide-archive",
-              "title": "All properties"
-            }
-          },
-          {
-            "id": "34817a6aadebc5e8",
-            "type": "leaf",
-            "state": {
-              "type": "tag",
-              "state": {
-                "sortOrder": "frequency",
-                "useHierarchy": true,
-                "showSearch": false,
-                "searchQuery": ""
-              },
-              "icon": "lucide-tags",
-              "title": "Tags"
-            }
-          },
-          {
             "id": "887bc5f663be0a4c",
             "type": "leaf",
             "state": {
@@ -111,7 +65,7 @@
             }
           }
         ],
-        "currentTab": 5
+        "currentTab": 2
       },
       "right": {
         "id": "c22d561a003fd930",
@@ -164,30 +118,47 @@
               "icon": "lucide-list",
               "title": "Outline"
             }
+          },
+          {
+            "id": "376bad8212535974",
+            "type": "leaf",
+            "state": {
+              "type": "notebook-navigator-calendar",
+              "state": {},
+              "icon": "lucide-calendar-days",
+              "title": "Calendar"
+            }
           }
         ],
-        "currentTab": 1
+        "currentTab": 3
       },
       "left-ribbon": {
         "hiddenItems": {
           "workspaces:Manage workspace layouts": false,
+          "note-mover-shortcut:Move current note": false,
+          "elton-reader-books:Book Reader — Library": false,
+          "penny-wallet:Penny wallet": false,
+          "smart-second-brain:New chat": false,
+          "smart-second-brain:Search notes": false,
+          "smart-second-brain:Open smart graph": false,
           "switcher:Open quick switcher": false,
-          "command-palette:Open command palette": false,
-          "bases:Create new base": false,
-          "word-smith:Open the Word-Smith menu": false,
           "storyline:StoryLine projects": false,
           "quickadd:QuickAdd": false,
           "beautytasks:Open BeautyTasks": false,
+          "command-palette:Open command palette": false,
+          "bases:Create new base": false,
           "notebook-navigator:Notebook Navigator": false
         }
       },
       "active": "e7a7b303c61786dc",
-      "mtime": "2026-09-17T11:33:48-03:00",
+      "mtime": "2026-10-19T23:41:24-03:00",
       "workspaces-plus:settings-v1": {
         "trackedFiles": {
           "e7a7b303c61786dc": "00 System/Dashboards/Main Dashboard.md"
         },
-        "explorerFoldState": []
+        "explorerFoldState": [],
+        "icon": "lucide-activity",
+        "iconColor": "#00ffff"
       }
     },
     "projects": {
@@ -331,16 +302,20 @@
       },
       "left-ribbon": {
         "hiddenItems": {
-          "omnisearch:Omnisearch": false,
+          "workspaces:Manage workspace layouts": false,
+          "note-mover-shortcut:Move current note": false,
+          "elton-reader-books:Book Reader — Library": false,
+          "penny-wallet:Penny wallet": false,
+          "smart-second-brain:New chat": false,
+          "smart-second-brain:Search notes": false,
+          "smart-second-brain:Open smart graph": false,
           "switcher:Open quick switcher": false,
           "storyline:StoryLine projects": false,
           "quickadd:QuickAdd": false,
           "beautytasks:Open BeautyTasks": false,
           "command-palette:Open command palette": false,
           "bases:Create new base": false,
-          "word-smith:Open the Word-Smith menu": false,
-          "notebook-navigator:Notebook Navigator": false,
-          "workspaces:Manage workspace layouts": false
+          "notebook-navigator:Notebook Navigator": false
         }
       },
       "active": "4ff0d1f457df4075",
@@ -491,23 +466,28 @@
       },
       "left-ribbon": {
         "hiddenItems": {
-          "omnisearch:Omnisearch": false,
+          "workspaces:Manage workspace layouts": false,
+          "note-mover-shortcut:Move current note": false,
+          "elton-reader-books:Book Reader — Library": false,
+          "penny-wallet:Penny wallet": false,
+          "smart-second-brain:New chat": false,
+          "smart-second-brain:Search notes": false,
+          "smart-second-brain:Open smart graph": false,
           "switcher:Open quick switcher": false,
           "storyline:StoryLine projects": false,
           "quickadd:QuickAdd": false,
           "beautytasks:Open BeautyTasks": false,
           "command-palette:Open command palette": false,
           "bases:Create new base": false,
-          "word-smith:Open the Word-Smith menu": false,
-          "notebook-navigator:Notebook Navigator": false,
-          "workspaces:Manage workspace layouts": false
+          "notebook-navigator:Notebook Navigator": false
         }
       },
       "active": "6470d0f09a80c1a1",
       "mtime": "2026-09-28T21:54:32-03:00",
       "workspaces-plus:settings-v1": {
         "trackedFiles": {},
-        "explorerFoldState": []
+        "explorerFoldState": [],
+        "mode": null
       }
     },
     "default": {
@@ -527,10 +507,204 @@
                   "state": {
                     "file": "00 System/Dashboards/Main Dashboard.md",
                     "mode": "preview",
-                    "source": false
+                    "source": false,
+                    "backlinks": true,
+                    "backlinkOpts": {
+                      "collapseAll": false,
+                      "extraContext": false,
+                      "sortOrder": "alphabetical",
+                      "showSearch": false,
+                      "searchQuery": "",
+                      "backlinkCollapsed": false,
+                      "unlinkedCollapsed": true
+                    }
                   },
                   "icon": "lucide-file",
                   "title": "Main Dashboard"
+                }
+              }
+            ]
+          }
+        ],
+        "direction": "vertical"
+      },
+      "left": {
+        "id": "6454826191d9ddc3",
+        "type": "split",
+        "children": [
+          {
+            "id": "46313216d55eaf72",
+            "type": "tabs",
+            "children": [
+              {
+                "id": "a69c255eba6384c0",
+                "type": "leaf",
+                "state": {
+                  "type": "notebook-navigator",
+                  "state": {},
+                  "icon": "notebook-navigator",
+                  "title": "Notebook Navigator"
+                }
+              },
+              {
+                "id": "4ff0d1f457df4075",
+                "type": "leaf",
+                "state": {
+                  "type": "beautytasks-nav",
+                  "state": {},
+                  "icon": "check-circle",
+                  "title": "BeautyTasks"
+                }
+              },
+              {
+                "id": "574f37dc208155b4",
+                "type": "leaf",
+                "state": {
+                  "type": "word-smith-menu",
+                  "state": {},
+                  "icon": "word-smith-w",
+                  "title": "Word-Smith"
+                }
+              }
+            ]
+          }
+        ],
+        "direction": "horizontal",
+        "width": 300
+      },
+      "right": {
+        "id": "845182fd7b31d41b",
+        "type": "split",
+        "children": [
+          {
+            "id": "0f6652de4b21b07d",
+            "type": "tabs",
+            "children": [
+              {
+                "id": "96cd912a71a40683",
+                "type": "leaf",
+                "state": {
+                  "type": "notebook-navigator-calendar",
+                  "state": {},
+                  "icon": "lucide-calendar-days",
+                  "title": "Calendar"
+                }
+              }
+            ]
+          },
+          {
+            "id": "a14e5ee216ce43d3",
+            "type": "tabs",
+            "children": [
+              {
+                "id": "8d040dc1e662f603",
+                "type": "leaf",
+                "state": {
+                  "type": "smart-second-brain-graph",
+                  "state": {},
+                  "icon": "git-fork",
+                  "title": "Smart graph"
+                }
+              },
+              {
+                "id": "6470d0f09a80c1a1",
+                "type": "leaf",
+                "state": {
+                  "type": "backlink",
+                  "state": {
+                    "file": "30 Projects/GILEAM.md",
+                    "collapseAll": false,
+                    "extraContext": false,
+                    "sortOrder": "alphabetical",
+                    "showSearch": false,
+                    "searchQuery": "",
+                    "backlinkCollapsed": false,
+                    "unlinkedCollapsed": true
+                  },
+                  "icon": "links-coming-in",
+                  "title": "Backlinks"
+                }
+              },
+              {
+                "id": "2dcffaae0feca58f",
+                "type": "leaf",
+                "state": {
+                  "type": "outgoing-link",
+                  "state": {
+                    "file": "30 Projects/GILEAM.md",
+                    "linksCollapsed": false,
+                    "unlinkedCollapsed": true
+                  },
+                  "icon": "links-going-out",
+                  "title": "Outgoing links"
+                }
+              },
+              {
+                "id": "168b6ff44584f8dc",
+                "type": "leaf",
+                "state": {
+                  "type": "outline",
+                  "state": {
+                    "file": "30 Projects/GILEAM.md",
+                    "followCursor": false,
+                    "showSearch": false,
+                    "searchQuery": ""
+                  },
+                  "icon": "lucide-list",
+                  "title": "Outline"
+                }
+              }
+            ]
+          }
+        ],
+        "direction": "horizontal",
+        "width": 300
+      },
+      "left-ribbon": {
+        "hiddenItems": {
+          "workspaces:Manage workspace layouts": false,
+          "note-mover-shortcut:Move current note": false,
+          "elton-reader-books:Book Reader — Library": false,
+          "penny-wallet:Penny wallet": false,
+          "smart-second-brain:New chat": false,
+          "smart-second-brain:Search notes": false,
+          "smart-second-brain:Open smart graph": false,
+          "switcher:Open quick switcher": false,
+          "storyline:StoryLine projects": false,
+          "quickadd:QuickAdd": false,
+          "beautytasks:Open BeautyTasks": false,
+          "command-palette:Open command palette": false,
+          "bases:Create new base": false,
+          "notebook-navigator:Notebook Navigator": false
+        }
+      },
+      "active": "36d5228022aa9ead",
+      "mtime": "2026-10-19T22:50:34-03:00",
+      "workspaces-plus:settings-v1": {
+        "trackedFiles": {
+          "36d5228022aa9ead": "00 System/Dashboards/Main Dashboard.md"
+        },
+        "explorerFoldState": [],
+        "mode": "Mode: Main"
+      }
+    },
+    "planner": {
+      "main": {
+        "id": "f0e7d9ac15f73da7",
+        "type": "split",
+        "children": [
+          {
+            "id": "09e1f51c04460047",
+            "type": "tabs",
+            "children": [
+              {
+                "id": "6648619f353299f8",
+                "type": "leaf",
+                "state": {
+                  "type": "penny-wallet-dashboard",
+                  "state": {},
+                  "icon": "wallet",
+                  "title": "Finance overview"
                 }
               }
             ]
@@ -655,7 +829,320 @@
                 "state": {
                   "type": "outline",
                   "state": {
+                    "followCursor": false,
+                    "showSearch": false,
+                    "searchQuery": ""
+                  },
+                  "icon": "lucide-list",
+                  "title": "Outline"
+                }
+              }
+            ],
+            "currentTab": 3
+          }
+        ],
+        "direction": "horizontal",
+        "width": 300
+      },
+      "left-ribbon": {
+        "hiddenItems": {
+          "workspaces:Manage workspace layouts": false,
+          "note-mover-shortcut:Move current note": false,
+          "elton-reader-books:Book Reader — Library": false,
+          "penny-wallet:Penny wallet": false,
+          "smart-second-brain:New chat": false,
+          "smart-second-brain:Search notes": false,
+          "smart-second-brain:Open smart graph": false,
+          "switcher:Open quick switcher": false,
+          "storyline:StoryLine projects": false,
+          "quickadd:QuickAdd": false,
+          "beautytasks:Open BeautyTasks": false,
+          "command-palette:Open command palette": false,
+          "bases:Create new base": false,
+          "notebook-navigator:Notebook Navigator": false
+        }
+      },
+      "active": "6648619f353299f8",
+      "mtime": "2026-10-23T14:42:49-03:00",
+      "workspaces-plus:settings-v1": {
+        "trackedFiles": {},
+        "explorerFoldState": []
+      }
+    },
+    "research": {
+      "main": {
+        "id": "f0e7d9ac15f73da7",
+        "type": "split",
+        "children": [
+          {
+            "id": "1d320f2fae1061f1",
+            "type": "tabs",
+            "children": [
+              {
+                "id": "ca5e37016104c0fc",
+                "type": "leaf",
+                "state": {
+                  "type": "empty",
+                  "state": {},
+                  "icon": "lucide-file",
+                  "title": "New tab"
+                }
+              },
+              {
+                "id": "8319e99c3bfde888",
+                "type": "leaf",
+                "state": {
+                  "type": "webviewer",
+                  "state": {
+                    "url": "https://scholar.google.com/",
+                    "title": "Google Acadêmico",
+                    "mode": "webview"
+                  },
+                  "icon": "globe-2",
+                  "title": "Google Acadêmico"
+                }
+              }
+            ],
+            "currentTab": 1
+          }
+        ],
+        "direction": "vertical"
+      },
+      "left": {
+        "id": "6454826191d9ddc3",
+        "type": "split",
+        "children": [
+          {
+            "id": "46313216d55eaf72",
+            "type": "tabs",
+            "children": [
+              {
+                "id": "a69c255eba6384c0",
+                "type": "leaf",
+                "state": {
+                  "type": "notebook-navigator",
+                  "state": {},
+                  "icon": "notebook-navigator",
+                  "title": "Notebook Navigator"
+                }
+              },
+              {
+                "id": "4ff0d1f457df4075",
+                "type": "leaf",
+                "state": {
+                  "type": "beautytasks-nav",
+                  "state": {},
+                  "icon": "check-circle",
+                  "title": "BeautyTasks"
+                }
+              },
+              {
+                "id": "574f37dc208155b4",
+                "type": "leaf",
+                "state": {
+                  "type": "word-smith-menu",
+                  "state": {},
+                  "icon": "word-smith-w",
+                  "title": "Word-Smith"
+                }
+              }
+            ]
+          }
+        ],
+        "direction": "horizontal",
+        "width": 300,
+        "collapsed": true
+      },
+      "right": {
+        "id": "845182fd7b31d41b",
+        "type": "split",
+        "children": [],
+        "direction": "horizontal",
+        "width": 300,
+        "collapsed": true
+      },
+      "left-ribbon": {
+        "hiddenItems": {
+          "workspaces:Manage workspace layouts": false,
+          "note-mover-shortcut:Move current note": false,
+          "elton-reader-books:Book Reader — Library": false,
+          "penny-wallet:Penny wallet": false,
+          "smart-second-brain:New chat": false,
+          "smart-second-brain:Search notes": false,
+          "smart-second-brain:Open smart graph": false,
+          "switcher:Open quick switcher": false,
+          "storyline:StoryLine projects": false,
+          "quickadd:QuickAdd": false,
+          "beautytasks:Open BeautyTasks": false,
+          "command-palette:Open command palette": false,
+          "bases:Create new base": false,
+          "notebook-navigator:Notebook Navigator": false
+        }
+      },
+      "active": "afaf4da354807105",
+      "mtime": "2026-12-05T17:27:13-03:00",
+      "workspaces-plus:settings-v1": {
+        "trackedFiles": {},
+        "explorerFoldState": [],
+        "mode": null
+      }
+    },
+    "Mode: Main": {
+      "main": {
+        "id": "f0e7d9ac15f73da7",
+        "type": "split",
+        "children": [
+          {
+            "id": "5b1655fb1b9edabb",
+            "type": "tabs",
+            "children": [
+              {
+                "id": "36d5228022aa9ead",
+                "type": "leaf",
+                "state": {
+                  "type": "markdown",
+                  "state": {
                     "file": "00 System/Dashboards/Main Dashboard.md",
+                    "mode": "preview",
+                    "source": false,
+                    "backlinks": true,
+                    "backlinkOpts": {
+                      "collapseAll": false,
+                      "extraContext": false,
+                      "sortOrder": "alphabetical",
+                      "showSearch": false,
+                      "searchQuery": "",
+                      "backlinkCollapsed": false,
+                      "unlinkedCollapsed": true
+                    }
+                  },
+                  "icon": "lucide-file",
+                  "title": "Main Dashboard"
+                }
+              }
+            ]
+          }
+        ],
+        "direction": "vertical"
+      },
+      "left": {
+        "id": "6454826191d9ddc3",
+        "type": "split",
+        "children": [
+          {
+            "id": "46313216d55eaf72",
+            "type": "tabs",
+            "children": [
+              {
+                "id": "a69c255eba6384c0",
+                "type": "leaf",
+                "state": {
+                  "type": "notebook-navigator",
+                  "state": {},
+                  "icon": "notebook-navigator",
+                  "title": "Notebook Navigator"
+                }
+              },
+              {
+                "id": "4ff0d1f457df4075",
+                "type": "leaf",
+                "state": {
+                  "type": "beautytasks-nav",
+                  "state": {},
+                  "icon": "check-circle",
+                  "title": "BeautyTasks"
+                }
+              },
+              {
+                "id": "574f37dc208155b4",
+                "type": "leaf",
+                "state": {
+                  "type": "word-smith-menu",
+                  "state": {},
+                  "icon": "word-smith-w",
+                  "title": "Word-Smith"
+                }
+              }
+            ]
+          }
+        ],
+        "direction": "horizontal",
+        "width": 300
+      },
+      "right": {
+        "id": "845182fd7b31d41b",
+        "type": "split",
+        "children": [
+          {
+            "id": "0f6652de4b21b07d",
+            "type": "tabs",
+            "children": [
+              {
+                "id": "96cd912a71a40683",
+                "type": "leaf",
+                "state": {
+                  "type": "notebook-navigator-calendar",
+                  "state": {},
+                  "icon": "calendar-days",
+                  "title": "Calendar"
+                }
+              }
+            ]
+          },
+          {
+            "id": "a14e5ee216ce43d3",
+            "type": "tabs",
+            "children": [
+              {
+                "id": "8d040dc1e662f603",
+                "type": "leaf",
+                "state": {
+                  "type": "smart-second-brain-graph",
+                  "state": {},
+                  "icon": "git-fork",
+                  "title": "Smart graph"
+                }
+              },
+              {
+                "id": "6470d0f09a80c1a1",
+                "type": "leaf",
+                "state": {
+                  "type": "backlink",
+                  "state": {
+                    "file": "30 Projects/GILEAM.md",
+                    "collapseAll": false,
+                    "extraContext": false,
+                    "sortOrder": "alphabetical",
+                    "showSearch": false,
+                    "searchQuery": "",
+                    "backlinkCollapsed": false,
+                    "unlinkedCollapsed": true
+                  },
+                  "icon": "links-coming-in",
+                  "title": "Backlinks"
+                }
+              },
+              {
+                "id": "2dcffaae0feca58f",
+                "type": "leaf",
+                "state": {
+                  "type": "outgoing-link",
+                  "state": {
+                    "file": "30 Projects/GILEAM.md",
+                    "linksCollapsed": false,
+                    "unlinkedCollapsed": true
+                  },
+                  "icon": "links-going-out",
+                  "title": "Outgoing links"
+                }
+              },
+              {
+                "id": "168b6ff44584f8dc",
+                "type": "leaf",
+                "state": {
+                  "type": "outline",
+                  "state": {
+                    "file": "30 Projects/GILEAM.md",
                     "followCursor": false,
                     "showSearch": false,
                     "searchQuery": ""
@@ -672,6 +1159,9 @@
       },
       "left-ribbon": {
         "hiddenItems": {
+          "workspaces:Manage workspace layouts": false,
+          "note-mover-shortcut:Move current note": false,
+          "elton-reader-books:Book Reader — Library": false,
           "penny-wallet:Penny wallet": false,
           "smart-second-brain:New chat": false,
           "smart-second-brain:Search notes": false,
@@ -682,19 +1172,68 @@
           "beautytasks:Open BeautyTasks": false,
           "command-palette:Open command palette": false,
           "bases:Create new base": false,
-          "notebook-navigator:Notebook Navigator": false,
-          "workspaces:Manage workspace layouts": false
+          "notebook-navigator:Notebook Navigator": false
         }
       },
-      "active": "36d5228022aa9ead",
-      "mtime": "2026-10-19T22:50:34-03:00",
+      "active": "8d040dc1e662f603",
+      "mtime": "2026-12-10T14:48:20-03:00",
       "workspaces-plus:settings-v1": {
         "trackedFiles": {
           "36d5228022aa9ead": "00 System/Dashboards/Main Dashboard.md"
+        },
+        "app": {
+          "cssTheme": "unsent-letters",
+          "enabledCssSnippets": [
+            "multi-column"
+          ],
+          "theme": "obsidian",
+          "floatingNavigation": true,
+          "accentColor": "#8A5CF5",
+          "showRibbon": true,
+          "slidingSidebar": false,
+          "mobileToolbarCommands": [
+            "obsidian-linter:lint-file",
+            "editor:undo",
+            "editor:redo",
+            "editor:insert-wikilink",
+            "editor:insert-embed",
+            "editor:insert-tag",
+            "editor:attach-file",
+            "editor:set-heading",
+            "editor:toggle-bold",
+            "editor:toggle-italics",
+            "editor:toggle-strikethrough",
+            "editor:toggle-highlight",
+            "editor:toggle-code",
+            "editor:toggle-blockquote",
+            "editor:insert-link",
+            "editor:toggle-bullet-list",
+            "editor:toggle-numbered-list",
+            "editor:toggle-checklist-status",
+            "editor:indent-list",
+            "editor:unindent-list",
+            "editor:configure-toolbar"
+          ],
+          "alwaysUpdateLinks": true,
+          "tabSize": 4,
+          "userIgnoreFilters": [
+            "Word-Smith/"
+          ],
+          "spellcheckDictionary": [
+            "parasitamente",
+            "Blutkönig",
+            "roxo",
+            "Dorian"
+          ],
+          "showUnsupportedFiles": true,
+          "attachmentFolderPath": "00 System/Attachments",
+          "trashOption": "local",
+          "nativeMenus": false,
+          "settingsPopoutWindow": true
         },
         "explorerFoldState": []
       }
     }
   },
-  "active": "default"
+  "active": "tasks"
 }
