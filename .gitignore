@@ -30,7 +30,7 @@ Vault/.obsidian/plugins/*/data.json
 # BASES
 !/Vault/00 System/Bases/**
 
-#DASHBOARDS
+# DASHBOARDS
 !/Vault/00 System/Dashboards/Main Dashboard.md
 !/Vault/00 System/Dashboards/Intelligence Dashboard.md
 
