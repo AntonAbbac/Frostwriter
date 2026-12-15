@@ -45,7 +45,7 @@ against which it stands out in greater relief.”</em>
 </p>
 
 <p align="center">
-Screenshot from 2026-10-19
+Screenshot from 2026-12-15
 </p>
 
 Frostwriter is the Obsidian vault I actually use, cleaned up enough to hand to someone else.
