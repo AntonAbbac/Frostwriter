@@ -129,12 +129,15 @@ function createConfirmationDialog(app, { cta, onAccept, text, title }) {
 // those call sites are themselves only ever reached once Obsidian has already chosen the
 // declarative renderer, i.e. only on 1.13.0+).
 function refreshIfDeclarative(tab) {
-    var _a, _b;
-    (_b = (_a = tab).update) === null || _b === void 0 ? void 0 : _b.call(_a);
+    var _a;
+    (_a = tab === null || tab === void 0 ? void 0 : tab.update) === null || _a === void 0 ? void 0 : _a.call(tab);
 }
 function getSettingDefinitions(tab) {
     if (!tab.plugin.utils.isNativePluginEnabled) {
-        return [{ name: "Please enable the workspaces plugin under core plugins before using this plugin" }];
+        // This rarely-seen screen is simple enough to not need its own declarative items: return none
+        // at all, and Obsidian falls back to display() (renderSettings() below) whenever this returns
+        // an empty array, same as it does on pre-1.13.0 versions that lack this API entirely.
+        return [];
     }
     const { workspaces } = tab.plugin.workspacePlugin;
     const workspacePages = Object.keys(workspaces)
@@ -154,11 +157,6 @@ function getSettingDefinitions(tab) {
                     control: { type: "toggle", key: "showInstructions" },
                 },
                 {
-                    name: TOGGLE_TEXT.showDeletePrompt.name,
-                    desc: TOGGLE_TEXT.showDeletePrompt.desc,
-                    control: { type: "toggle", key: "showDeletePrompt" },
-                },
-                {
                     name: TOGGLE_TEXT.showWorkspaceDescriptions.name,
                     desc: TOGGLE_TEXT.showWorkspaceDescriptions.desc,
                     control: { type: "toggle", key: "showWorkspaceDescriptions" },
@@ -174,6 +172,17 @@ function getSettingDefinitions(tab) {
                     control: { type: "toggle", key: "showWorkspaceIconInStatusBar" },
                 },
                 {
+                    name: TOGGLE_TEXT.showWorkspaceIconNextToVaultSwitcher.name,
+                    desc: TOGGLE_TEXT.showWorkspaceIconNextToVaultSwitcher.desc,
+                    control: { type: "toggle", key: "showWorkspaceIconNextToVaultSwitcher" },
+                    visible: () => !tab.plugin.app.isMobile,
+                },
+                {
+                    name: TOGGLE_TEXT.workspaceSwitcherStatusBar.name,
+                    desc: TOGGLE_TEXT.workspaceSwitcherStatusBar.desc,
+                    control: { type: "toggle", key: "workspaceSwitcherStatusBar" },
+                },
+                {
                     name: WORKSPACE_BADGES_TEXT.name,
                     desc: WORKSPACE_BADGES_TEXT.desc,
                     control: { type: "dropdown", key: "workspaceBadges", options: WORKSPACE_BADGE_OPTIONS },
@@ -181,6 +190,12 @@ function getSettingDefinitions(tab) {
                 {
                     name: TOGGLE_TEXT.workspaceSwitcherRibbon.name,
                     control: { type: "toggle", key: "workspaceSwitcherRibbon" },
+                },
+                {
+                    name: WORKSPACE_RIBBON_LOCATION_TEXT.name,
+                    desc: WORKSPACE_RIBBON_LOCATION_TEXT.desc,
+                    control: { type: "dropdown", key: "workspaceSwitcherRibbonLocation", options: WORKSPACE_RIBBON_LOCATION_OPTIONS },
+                    visible: () => tab.plugin.settings.workspaceSwitcherRibbon,
                 },
                 {
                     name: TOGGLE_TEXT.replaceNativeRibbon.name,
@@ -289,17 +304,22 @@ function buildWorkspacePage(tab, workspaceName, workspace) {
     // on the same key.
     const overrides = getChildIds(workspace.main)
         .filter(leaf => leaf.id)
-        .map(leaf => {
-        var _a;
-        return ({
-            name: leaf.id,
-            control: {
-                type: "file",
-                key: `workspace-override:${encodeURIComponent(workspaceName)}:${encodeURIComponent(leaf.id)}`,
-                placeholder: (_a = leaf.file) !== null && _a !== void 0 ? _a : "",
-            },
-        });
-    });
+        .map(leaf => ({
+        name: leaf.id,
+        desc: "Enter a file path or template, e.g. Journal/{{date:YYYY-MM-DD}}.md. Leave blank to use the saved file.",
+        render: setting => {
+            const key = `workspace-override:${encodeURIComponent(workspaceName)}:${encodeURIComponent(leaf.id)}`;
+            // Keep suggestions optional: native file controls reject template strings.
+            // FileSuggest uses AbstractInputSuggest for separate settings windows (#120).
+            setting.setClass("file-override").addSearch(input => {
+                var _a;
+                new FileSuggest(tab.app, input.inputEl);
+                input.setPlaceholder((_a = leaf.file) !== null && _a !== void 0 ? _a : "");
+                input.setValue(getControlValue(tab, key));
+                input.onChange(value => setControlValue(tab, key, value));
+            });
+        },
+    }));
     const workspaceSettings = tab.plugin.utils.getWorkspaceSettings(workspaceName);
     const onSave = () => tab.plugin.workspacePlugin.saveData();
     return {
@@ -407,7 +427,11 @@ function setControlValue(tab, key, value) {
     }
     void obsidian.PluginSettingTab.prototype.setControlValue.call(tab, key, value);
     switch (key) {
+        case "workspaceSwitcherStatusBar":
+            tab.plugin.toggleWorkspaceStatusBarItem();
+            break;
         case "workspaceSwitcherRibbon":
+        case "workspaceSwitcherRibbonLocation":
             tab.plugin.toggleWorkspaceRibbonButton();
             break;
         case "replaceNativeRibbon":
@@ -418,6 +442,9 @@ function setControlValue(tab, key, value) {
             break;
         case "showWorkspaceIconInStatusBar":
             tab.plugin.updateStatusBarIcon();
+            break;
+        case "showWorkspaceIconNextToVaultSwitcher":
+            tab.plugin.updateVaultSwitcherIcon();
             break;
         case "workspaceSettings":
             if (value)
@@ -437,6 +464,14 @@ const WORKSPACE_BADGES_TEXT = {
     name: "Workspace switcher badges",
     desc: "Show each workspace's assigned hotkey, or a number (1-9) you can press to jump straight to it.",
 };
+const WORKSPACE_RIBBON_LOCATION_OPTIONS = {
+    main: "With other ribbon icons",
+    bottom: "Pinned to the bottom, on its own",
+};
+const WORKSPACE_RIBBON_LOCATION_TEXT = {
+    name: "Ribbon button location",
+    desc: "Where to place the workspace switcher ribbon button (enabled above).",
+};
 // Falls back to this plugin's own existing default workspace icon (used for the status bar
 // segment in main.ts) when a workspace has no custom icon set, so an unconfigured workspace looks
 // the same in the switcher as it always has elsewhere in the plugin.
@@ -444,6 +479,18 @@ const DEFAULT_WORKSPACE_ICON = "pane-layout";
 // Purely the color swatch shown before a workspace has a custom icon color -- never written to a
 // workspace's settings on its own; only picking a color (or resetting away from one) does that.
 const DEFAULT_ICON_COLOR_SWATCH = "#888888";
+// Applies a workspace's custom icon (falling back to fallbackIcon when unset) and its custom
+// color (clearing back to the app's default when unset) to an element -- shared by every place in
+// the plugin that renders a workspace's icon onto an existing/persistent element (the status bar
+// segment and vault switcher button in main.ts, the quick switcher row in workspaceModal.ts) so
+// the same two-line sequence isn't hand-copied at each call site.
+function applyWorkspaceIcon(el, workspaceSettings, fallbackIcon = DEFAULT_WORKSPACE_ICON) {
+    obsidian.setIcon(el, (workspaceSettings === null || workspaceSettings === void 0 ? void 0 : workspaceSettings.icon) || fallbackIcon);
+    if (workspaceSettings === null || workspaceSettings === void 0 ? void 0 : workspaceSettings.iconColor)
+        el.style.color = workspaceSettings.iconColor;
+    else
+        el.style.removeProperty("color");
+}
 // Builds the "Workspace icon" control (a text field with icon-name autocomplete, plus a live
 // preview) shared between display() (pre-1.13.0) and getSettingDefinitions()'s render callback
 // (1.13.0+), so the two can't drift the way two independently hand-rolled UIs would.
@@ -528,11 +575,11 @@ function buildWorkspaceRenameSetting(setting, plugin, workspaceName, onRenamed) 
         });
     });
 }
-// Same sharing rationale as the icon/rename settings above. Always confirms (unlike the quick
-// switcher's own delete, which skips the prompt when showDeletePrompt is off) since this is a
-// deliberate settings-page action rather than a quick inline one, and warns specifically about
-// the active workspace since deleting it means Utils.deleteWorkspace() switches you to a
-// different one out from under you rather than leaving you on a now-nonexistent workspace.
+// Same sharing rationale as the icon/rename settings above. Always confirms, like every other
+// delete path in the plugin (see deleteWorkspace() in workspaceModal.ts/modeModal.ts), and warns
+// specifically about the active workspace since deleting it means Utils.deleteWorkspace()
+// switches you to a different one out from under you rather than leaving you on a
+// now-nonexistent workspace.
 function buildWorkspaceDeleteSetting(setting, plugin, workspaceName, onDeleted) {
     const isActive = plugin.utils.activeWorkspace === workspaceName;
     setting
@@ -570,10 +617,6 @@ const TOGGLE_TEXT = {
         name: "Show instructions",
         desc: "Show available keyboard shortcuts at the bottom of the workspace quick switcher",
     },
-    showDeletePrompt: {
-        name: "Show workspace delete confirmation",
-        desc: "Show a confirmation prompt on workspace deletion",
-    },
     showWorkspaceDescriptions: {
         name: "Show workspace descriptions in switcher",
         desc: "Show each workspace's description (set under Per workspace below) beneath its name in the quick switcher.",
@@ -585,6 +628,17 @@ const TOGGLE_TEXT = {
     showWorkspaceIconInStatusBar: {
         name: "Show workspace icon in status bar",
         desc: "Show the active workspace's icon (set under Per workspace below) in place of the default icon in the status bar.",
+    },
+    showWorkspaceIconNextToVaultSwitcher: {
+        name: "Show workspace icon next to vault switcher",
+        desc: "Show the active workspace's icon (set under Per workspace below, or the default icon if unset) next to the vault " +
+            "switcher at the bottom of the sidebar, styled like the help and settings buttons beside it. Click it to open the " +
+            "workspace switcher.",
+    },
+    workspaceSwitcherStatusBar: {
+        name: "Show workspace switcher in status bar",
+        desc: "Show the active workspace's name in the status bar, with a click to open the workspace switcher. On desktop, " +
+            "you can turn this off if you're using the vault switcher icon setting instead.",
     },
     workspaceSwitcherRibbon: { name: "Show workspace sidebar ribbon icon" },
     replaceNativeRibbon: { name: "Hide the native workspace sidebar ribbon icon" },
@@ -634,10 +688,10 @@ const TOGGLE_TEXT = {
 };
 const DEFAULT_SETTINGS = {
     showInstructions: true,
-    showDeletePrompt: true,
     showWorkspaceDescriptions: false,
     showWorkspaceIconInSwitcher: false,
     showWorkspaceIconInStatusBar: false,
+    showWorkspaceIconNextToVaultSwitcher: false,
     workspaceBadges: "hotkey",
     saveOnSwitch: false,
     saveOnChange: false,
@@ -647,13 +701,16 @@ const DEFAULT_SETTINGS = {
     activeWorkspaceDesktop: "",
     activeWorkspaceMobile: "",
     reloadLivePreview: false,
+    workspaceSwitcherStatusBar: true,
     workspaceSwitcherRibbon: false,
+    workspaceSwitcherRibbonLocation: "main",
     modeSwitcherRibbon: false,
     replaceNativeRibbon: false,
     trackOpenFiles: true,
     preserveRibbon: false,
     preserveSidebarLayout: false,
     restoreLayoutOnStartup: false,
+    hasSeenVaultSwitcherIconNotice: false,
 };
 function getChildIds(split, leafs = []) {
     var _a, _b, _c, _d, _e;
@@ -666,6 +723,27 @@ function getChildIds(split, leafs = []) {
         });
     }
     return leafs;
+}
+// Shared between display() (below) and getSettingDefinitions()'s own "please enable" screen in
+// settingsDeclarative.ts, same rationale as TOGGLE_TEXT above: one source of truth for the
+// wording so the two renderers can't drift apart.
+const CORE_PLUGIN_DISABLED_TEXT = {
+    name: "Open core plugins settings",
+    desc: "This plugin builds on Obsidian's built-in workspaces core plugin.",
+};
+// Settings.open() isn't needed here: both call sites below only run while this plugin's own
+// settings tab is already being rendered, which Obsidian only does while the settings window
+// itself is open.
+//
+// Only gets the user to the core-plugins *list* -- it's Obsidian's own tab, not one we render,
+// so there's no official (or working, in practice) way to deep-link straight to a single row
+// inside it; the user still has to scroll to "Workspaces" themselves.
+//
+// The core-plugins tab's real id is "plugins" (confirmed against Obsidian's own source -- its
+// SettingTab subclass sets `this.id = "plugins"`), not the more guessable "core-plugins", which
+// is a vault config filename (core-plugins.json) with no connection to openTabById.
+function openCorePluginsSettings(app) {
+    app.setting.openTabById("plugins");
 }
 class WorkspacesPlusSettingsTab extends obsidian.PluginSettingTab {
     constructor(app, plugin) {
@@ -686,6 +764,10 @@ class WorkspacesPlusSettingsTab extends obsidian.PluginSettingTab {
             new obsidian.Setting(containerEl)
                 .setName("Please enable the workspaces plugin under core plugins before using this plugin")
                 .setHeading();
+            new obsidian.Setting(containerEl)
+                .setName(CORE_PLUGIN_DISABLED_TEXT.name)
+                .setDesc(CORE_PLUGIN_DISABLED_TEXT.desc)
+                .addButton(button => button.setButtonText(CORE_PLUGIN_DISABLED_TEXT.name).onClick(() => openCorePluginsSettings(this.app)));
             return;
         }
         new obsidian.Setting(containerEl).setName("Quick switcher").setHeading();
@@ -694,13 +776,6 @@ class WorkspacesPlusSettingsTab extends obsidian.PluginSettingTab {
             .setDesc(TOGGLE_TEXT.showInstructions.desc)
             .addToggle(toggle => toggle.setValue(this.plugin.settings.showInstructions).onChange(value => {
             this.plugin.settings.showInstructions = value;
-            void this.plugin.saveData(this.plugin.settings);
-        }));
-        new obsidian.Setting(containerEl)
-            .setName(TOGGLE_TEXT.showDeletePrompt.name)
-            .setDesc(TOGGLE_TEXT.showDeletePrompt.desc)
-            .addToggle(toggle => toggle.setValue(this.plugin.settings.showDeletePrompt).onChange(value => {
-            this.plugin.settings.showDeletePrompt = value;
             void this.plugin.saveData(this.plugin.settings);
         }));
         new obsidian.Setting(containerEl)
@@ -725,6 +800,24 @@ class WorkspacesPlusSettingsTab extends obsidian.PluginSettingTab {
             void this.plugin.saveData(this.plugin.settings);
             this.plugin.updateStatusBarIcon();
         }));
+        if (!this.plugin.app.isMobile) {
+            new obsidian.Setting(containerEl)
+                .setName(TOGGLE_TEXT.showWorkspaceIconNextToVaultSwitcher.name)
+                .setDesc(TOGGLE_TEXT.showWorkspaceIconNextToVaultSwitcher.desc)
+                .addToggle(toggle => toggle.setValue(this.plugin.settings.showWorkspaceIconNextToVaultSwitcher).onChange(value => {
+                this.plugin.settings.showWorkspaceIconNextToVaultSwitcher = value;
+                void this.plugin.saveData(this.plugin.settings);
+                this.plugin.updateVaultSwitcherIcon();
+            }));
+        }
+        new obsidian.Setting(containerEl)
+            .setName(TOGGLE_TEXT.workspaceSwitcherStatusBar.name)
+            .setDesc(TOGGLE_TEXT.workspaceSwitcherStatusBar.desc)
+            .addToggle(toggle => toggle.setValue(this.plugin.settings.workspaceSwitcherStatusBar).onChange(value => {
+            this.plugin.settings.workspaceSwitcherStatusBar = value;
+            void this.plugin.saveData(this.plugin.settings);
+            this.plugin.toggleWorkspaceStatusBarItem();
+        }));
         new obsidian.Setting(containerEl)
             .setName(WORKSPACE_BADGES_TEXT.name)
             .setDesc(WORKSPACE_BADGES_TEXT.desc)
@@ -737,8 +830,28 @@ class WorkspacesPlusSettingsTab extends obsidian.PluginSettingTab {
         }));
         new obsidian.Setting(containerEl)
             .setName(TOGGLE_TEXT.workspaceSwitcherRibbon.name)
-            .addToggle(toggle => toggle.setValue(this.plugin.settings.workspaceSwitcherRibbon).onChange(value => {
-            this.plugin.settings.workspaceSwitcherRibbon = value;
+            .then(setting => {
+            // Same requires-X pattern as the "Workspace Modes" toggle below: marks this as the
+            // parent of a dependent setting (the ribbon location dropdown just below), so
+            // styles.css can hide that dropdown via a sibling selector while this is off.
+            setting.settingEl.addClass("workspace-switcher-ribbon");
+            setting.settingEl.toggleClass("is-enabled", this.plugin.settings.workspaceSwitcherRibbon);
+            setting.addToggle(toggle => toggle.setValue(this.plugin.settings.workspaceSwitcherRibbon).onChange(value => {
+                setting.settingEl.toggleClass("is-enabled", value);
+                this.plugin.settings.workspaceSwitcherRibbon = value;
+                void this.plugin.saveData(this.plugin.settings);
+                this.plugin.toggleWorkspaceRibbonButton();
+            }));
+        });
+        new obsidian.Setting(containerEl)
+            .setName(WORKSPACE_RIBBON_LOCATION_TEXT.name)
+            .setDesc(WORKSPACE_RIBBON_LOCATION_TEXT.desc)
+            .setClass("requires-workspace-switcher-ribbon")
+            .addDropdown(dropdown => dropdown
+            .addOptions(WORKSPACE_RIBBON_LOCATION_OPTIONS)
+            .setValue(this.plugin.settings.workspaceSwitcherRibbonLocation)
+            .onChange(value => {
+            this.plugin.settings.workspaceSwitcherRibbonLocation = value;
             void this.plugin.saveData(this.plugin.settings);
             this.plugin.toggleWorkspaceRibbonButton();
         }));
@@ -932,6 +1045,7 @@ class WorkspacesPlusSettingsTab extends obsidian.PluginSettingTab {
                 }
                 new obsidian.Setting(subContainerEL)
                     .setName(leaf.id)
+                    .setDesc("Enter a file path or template, e.g. Journal/{{date:YYYY-MM-DD}}.md. Leave blank to use the saved file.")
                     .setClass("file-override")
                     .addSearch(cb => {
                     new FileSuggest(this.app, cb.inputEl);
@@ -949,6 +1063,7 @@ class WorkspacesPlusSettingsTab extends obsidian.PluginSettingTab {
                             workspaceSettings.fileOverrides[leaf.id] = overrideFile;
                         else
                             delete workspaceSettings.fileOverrides[leaf.id];
+                        this.plugin.workspacePlugin.saveData();
                     });
                 });
             });
@@ -3167,19 +3282,14 @@ class WorkspacesPlusPluginWorkspaceModal extends obsidian.FuzzySuggestModal {
             let currentSelection = this.chooser.selectedItem;
             workspaceName = this.chooser.values[currentSelection].item;
         }
-        if (this.settings.showDeletePrompt) {
-            createConfirmationDialog(this.app, {
-                cta: "Delete",
-                onAccept: () => __awaiter(this, void 0, void 0, function* () {
-                    this.doDelete(workspaceName);
-                }),
-                text: `Do you really want to delete the '` + workspaceName + `' workspace?`,
-                title: "Workspace Delete Confirmation",
-            });
-        }
-        else {
-            this.doDelete(workspaceName);
-        }
+        createConfirmationDialog(this.app, {
+            cta: "Delete",
+            onAccept: () => __awaiter(this, void 0, void 0, function* () {
+                this.doDelete(workspaceName);
+            }),
+            text: `Do you really want to delete the '` + workspaceName + `' workspace?`,
+            title: "Workspace Delete Confirmation",
+        });
     }
     renderSuggestion(item, el) {
         super.renderSuggestion(item, el);
@@ -3222,9 +3332,7 @@ class WorkspacesPlusPluginWorkspaceModal extends obsidian.FuzzySuggestModal {
             // property chain may not exist yet, fall back to undefined
         }
         const iconEl = wrapperEl.createDiv("workspace-icon");
-        obsidian.setIcon(iconEl, (workspaceSettings === null || workspaceSettings === void 0 ? void 0 : workspaceSettings.icon) || DEFAULT_WORKSPACE_ICON);
-        if (workspaceSettings === null || workspaceSettings === void 0 ? void 0 : workspaceSettings.iconColor)
-            iconEl.style.color = workspaceSettings.iconColor;
+        applyWorkspaceIcon(iconEl, workspaceSettings);
     }
     wrapSuggestion(childEl, parentEl) {
         const wrapperEl = createDiv();
@@ -3272,11 +3380,7 @@ class WorkspacesPlusPluginWorkspaceModal extends obsidian.FuzzySuggestModal {
         this.plugin.onWorkspaceDelete(workspaceName);
     }
     getItems() {
-        return [
-            ...Object.keys(this.workspacePlugin.workspaces)
-                .filter(workspace => !/^mode:/i.test(workspace))
-                .sort(),
-        ];
+        return this.plugin.utils.getWorkspaceNames();
     }
     getItemText(item) {
         return item;
@@ -3557,19 +3661,14 @@ class WorkspacesPlusPluginModeModal extends obsidian.FuzzySuggestModal {
             let currentSelection = this.chooser.selectedItem;
             workspaceName = this.chooser.values[currentSelection].item;
         }
-        if (this.settings.showDeletePrompt) {
-            createConfirmationDialog(this.app, {
-                cta: "Delete",
-                onAccept: () => __awaiter(this, void 0, void 0, function* () {
-                    this.doDelete("Mode: " + workspaceName);
-                }),
-                text: `Do you really want to delete the '` + workspaceName + `' mode?`,
-                title: "Mode Delete Confirmation",
-            });
-        }
-        else {
-            this.doDelete("Mode: " + workspaceName);
-        }
+        createConfirmationDialog(this.app, {
+            cta: "Delete",
+            onAccept: () => __awaiter(this, void 0, void 0, function* () {
+                this.doDelete("Mode: " + workspaceName);
+            }),
+            text: `Do you really want to delete the '` + workspaceName + `' mode?`,
+            title: "Mode Delete Confirmation",
+        });
     }
     renderSuggestion(item, el) {
         super.renderSuggestion(item, el);
@@ -3762,6 +3861,56 @@ class NewWorkspaceModal extends obsidian.Modal {
         refreshIfDeclarative(this.plugin.settingsTab);
         new obsidian.Notice(`Created and switched to workspace "${result.name}"`);
     }
+}
+
+// Lightweight alternative to the full switcher modal for triggers that sit in the bottom-left
+// corner of the screen (the vault switcher icon, and the ribbon button when its location is
+// pinned to the bottom -- see main.ts's updateVaultSwitcherIcon()/updateBottomRibbonWorkspaceButton()):
+// the modal opens centered on screen, which is an awkward mouse trip from that corner, so this
+// instead pops a native-style Menu at the click location, mirroring Obsidian's own vault-switcher
+// dropdown. Lists every real workspace (via Utils.getWorkspaceNames(), shared with the modal's own
+// getItems() so the two never disagree about which workspaces are real) with the active one
+// checked; a trailing "Manage workspaces..." item opens the full modal for anything the menu
+// itself doesn't cover (rename, delete, search, hotkeys, etc.).
+// Tracks the single open instance of this menu (there's only ever one trigger active at a time)
+// so a second click on the same icon closes it instead of reopening -- matching the core vault
+// switcher's own toggle behavior. lastHideTime guards the common case: the click's mousedown half
+// already dismissed the menu (as an outside click) before this click handler re-fires, so by then
+// openMenu is already null and a naive "is one open?" check alone would reopen a fresh one.
+let openMenu = null;
+let lastHideTime = 0;
+function openWorkspaceMenu(plugin, evt) {
+    if (openMenu) {
+        openMenu.hide();
+        return;
+    }
+    if (Date.now() - lastHideTime < 200)
+        return;
+    const menu = new obsidian.Menu();
+    // Force Obsidian's own HTML-positioned menu instead of the native OS menu (the default when
+    // the "Native menus" appearance setting is on). The native path positions via Electron's
+    // Menu.popup({x, y, window, frame}), which has shown up mispositioned relative to the click --
+    // this menu's trigger buttons sit in corners (vault switcher, bottom ribbon) where that path is
+    // the most exposed. Obsidian's own HTML positioning (showAtPosition's non-native branch) is
+    // simpler and click-relative, so it isn't subject to the same window/frame coordinate mismatch.
+    menu.setUseNativeMenu(false);
+    const activeWorkspace = plugin.utils.activeWorkspace;
+    plugin.utils.getWorkspaceNames().forEach(workspaceName => {
+        menu.addItem(item => item
+            .setTitle(workspaceName)
+            .setChecked(workspaceName === activeWorkspace)
+            .onClick(() => plugin.workspacePlugin.loadWorkspace(workspaceName)));
+    });
+    menu.addSeparator();
+    menu.addItem(item => item
+        .setTitle("Manage workspaces...")
+        .onClick(() => new WorkspacesPlusPluginWorkspaceModal(plugin, plugin.settings, true).open()));
+    menu.onHide(() => {
+        openMenu = null;
+        lastHideTime = Date.now();
+    });
+    openMenu = menu;
+    menu.showAtMouseEvent(evt);
 }
 
 function around(obj, factories) {
@@ -4521,6 +4670,15 @@ class Utils {
     isMode(name) {
         return name.match(/^mode:/i) ? true : false;
     }
+    // Every real (non-Mode) workspace name, sorted -- the shared "which workspaces should a
+    // workspace picker show" list, used by both the quick switcher modal (workspaceModal.ts's
+    // getItems()) and the lightweight corner menu (workspaceMenu.ts's openWorkspaceMenu()), so the
+    // two never disagree about which workspaces are real.
+    getWorkspaceNames() {
+        return Object.keys(this.workspacePlugin.workspaces)
+            .filter(name => !this.isMode(name))
+            .sort();
+    }
     get isNativePluginEnabled() {
         return this.workspacePlugin.plugin._loaded;
     }
@@ -4529,31 +4687,37 @@ class Utils {
             return this.getWorkspace(name);
     }
     loadMode(workspaceName, modeName) {
-        const workspace = this.getWorkspace(workspaceName);
-        const workspaceSettings = this.getWorkspaceSettings(workspaceName);
-        const mode = this.getMode(modeName);
-        const modeSettings = this.getModeSettings(modeName);
-        // logic to allow for toggling a mode off/on
-        if ((workspaceSettings === null || workspaceSettings === void 0 ? void 0 : workspaceSettings.mode) === modeName) {
-            workspaceSettings.mode = null;
-        }
-        else {
-            workspaceSettings && (workspaceSettings.mode = modeName);
-        }
-        // load the mode's sidebar layouts, if enabled
-        if ((modeSettings === null || modeSettings === void 0 ? void 0 : modeSettings.saveSidebar) && workspaceSettings.mode) {
-            // The mode has its own explicit, per-mode sidebar choice -- a more specific setting
-            // than the global preserveSidebarLayout toggle, so it should win rather than be
-            // silently overwritten by whatever sidebar happens to be on screen.
-            mode && this.mergeSidebarLayout(mode, { skipSidebarPreserve: true });
-            this.updateFoldState(modeSettings);
-        }
-        else {
-            workspace && this.mergeSidebarLayout(workspace);
-            this.updateFoldState(workspaceSettings);
-        }
-        this.workspacePlugin.saveData(); // call saveData on the workspace plugin to persist the workspace metadata to disk
-        return true;
+        return __awaiter(this, void 0, void 0, function* () {
+            yield this.waitForLayoutReady();
+            const workspace = this.getWorkspace(workspaceName);
+            const workspaceSettings = this.getWorkspaceSettings(workspaceName);
+            const mode = this.getMode(modeName);
+            const modeSettings = this.getModeSettings(modeName);
+            // logic to allow for toggling a mode off/on
+            if ((workspaceSettings === null || workspaceSettings === void 0 ? void 0 : workspaceSettings.mode) === modeName) {
+                workspaceSettings.mode = null;
+            }
+            else {
+                workspaceSettings && (workspaceSettings.mode = modeName);
+            }
+            // load the mode's sidebar layouts, if enabled
+            let layoutChanged;
+            if ((modeSettings === null || modeSettings === void 0 ? void 0 : modeSettings.saveSidebar) && workspaceSettings.mode) {
+                // The mode has its own explicit, per-mode sidebar choice -- a more specific setting
+                // than the global preserveSidebarLayout toggle, so it should win rather than be
+                // silently overwritten by whatever sidebar happens to be on screen.
+                if (mode)
+                    layoutChanged = this.mergeSidebarLayout(mode, { skipSidebarPreserve: true });
+                this.updateFoldState(modeSettings);
+            }
+            else {
+                if (workspace)
+                    layoutChanged = this.mergeSidebarLayout(workspace);
+                this.updateFoldState(workspaceSettings);
+            }
+            this.workspacePlugin.saveData(); // call saveData on the workspace plugin to persist the workspace metadata to disk
+            return layoutChanged;
+        });
     }
     setChildId(split, leafId, fileName) {
         if (split.type === "leaf" && split.id === leafId) {
@@ -4695,6 +4859,16 @@ class Utils {
     updateDarkModeFromOS(settings) {
         settings["theme"] = this.getDarkModeFromOS();
     }
+    // Obsidian's changeLayout() silently does nothing while another layout is still being set.
+    // A switch could then "finish" with the previous workspace on screen and autosave it under
+    // the new name, so every layout change waits for the in-flight one first.
+    waitForLayoutReady() {
+        return __awaiter(this, void 0, void 0, function* () {
+            // ponytail: 50ms poll; Obsidian has no event for setLayout() completion.
+            while (!this.app.workspace.layoutReady)
+                yield new Promise(resolve => window.setTimeout(resolve, 50));
+        });
+    }
     mergeSidebarLayout(newLayout, { skipSidebarPreserve = false } = {}) {
         const workspace = this.app.workspace;
         const currentLayout = workspace.getLayout();
@@ -4717,7 +4891,7 @@ class Utils {
         if (this.plugin.settings.preserveSidebarLayout && !skipSidebarPreserve) {
             layoutToApply = this.preserveSidebarInLayout(layoutToApply, currentLayout);
         }
-        void workspace.changeLayout(layoutToApply);
+        return workspace.changeLayout(layoutToApply);
     }
     // Returns the number of real workspaces synced, or null if there's no ribbon on the current
     // layout to sync in the first place -- callers need to tell those two "nothing happened"
@@ -4831,22 +5005,25 @@ class WorkspacesPlus extends obsidian.Plugin {
         // enableModesFeature() checks it, so a later, user-triggered call to enableModesFeature()
         // (e.g. toggling modes on mid-session) still does its own onWorkspaceLoad() call as before.
         this.startupWorkspaceLoadTriggered = false;
-        // Incremented on every non-mode loadWorkspace() invocation. Lets an in-flight restore chain
+        // Incremented on every loadWorkspace() invocation. Lets an in-flight restore chain
         // (restoreOpenFiles/applyFileOverrides -> changeLayout -> deferred-leaf loading -> saveData)
         // recognize it's been superseded by a newer workspace switch and bail out instead of
         // re-applying a stale layout or persisting stale data over the newer switch.
         this.workspaceLoadGeneration = 0;
+        // Set by loadSettings() from whether loadData() returned anything -- distinguishes "never used
+        // this plugin before" from "already has settings, just hasn't seen a given one-time notice yet"
+        // for maybeAnnounceVaultSwitcherIcon() below.
+        this.isFreshInstall = false;
         this.setWorkspaceName = obsidian.debounce(() => {
-            var _a, _b, _c;
-            if (!this.isNativePluginEnabled) {
-                (_a = this.changeWorkspaceButton) === null || _a === void 0 ? void 0 : _a.setText("Error: the workspaces core plugin is disabled");
-            }
-            else {
-                (_b = this.changeWorkspaceButton) === null || _b === void 0 ? void 0 : _b.setText(this.utils.activeWorkspace);
+            var _a, _b;
+            if (this.isNativePluginEnabled) {
+                (_a = this.changeWorkspaceButton) === null || _a === void 0 ? void 0 : _a.setText(this.utils.activeWorkspace);
                 this.updateStatusBarIcon();
+                this.updateVaultSwitcherIcon();
+                this.toggleWorkspaceRibbonButton();
             }
             if (this.modesEnabled)
-                (_c = this.changeModeButton) === null || _c === void 0 ? void 0 : _c.setText(this.utils.getActiveModeDisplayName());
+                (_b = this.changeModeButton) === null || _b === void 0 ? void 0 : _b.setText(this.utils.getActiveModeDisplayName());
         }, 100, true);
         this.debouncedSave = obsidian.debounce(
         // avoid overly serializing the workspace during expensive operations like window resize
@@ -5008,19 +5185,25 @@ class WorkspacesPlus extends obsidian.Plugin {
             this.workspacePlugin = this.utils.workspacePlugin;
             this.isNativePluginEnabled = this.utils.isNativePluginEnabled;
             this.installWorkspaceHooks();
+            this.installRibbonSaveHook();
             this.registerEvent(this.app.internalPlugins.on("change", plugin => {
-                var _a;
+                var _a, _b, _c, _d;
                 if (((_a = plugin === null || plugin === void 0 ? void 0 : plugin.instance) === null || _a === void 0 ? void 0 : _a.id) == "workspaces") {
-                    if (plugin === null || plugin === void 0 ? void 0 : plugin._loaded) {
-                        // load
-                        this.isNativePluginEnabled = true;
-                        // this.setWorkspaceName();
+                    this.isNativePluginEnabled = !!plugin._loaded;
+                    // Both status bar items are created (just hidden) regardless of isNativePluginEnabled
+                    // -- see addStatusBarIndicator -- so toggling the core plugin on/off live just needs to
+                    // show/hide whatever's already there (and refresh their text, in case it went stale
+                    // while hidden) rather than create/destroy anything.
+                    if (this.isNativePluginEnabled) {
+                        this.toggleWorkspaceStatusBarItem();
+                        (_b = this.statusBarMode) === null || _b === void 0 ? void 0 : _b.show();
+                        this.setWorkspaceName();
                     }
                     else {
-                        // unload
-                        this.isNativePluginEnabled = false;
-                        // this.setWorkspaceName();
+                        (_c = this.statusBarWorkspace) === null || _c === void 0 ? void 0 : _c.hide();
+                        (_d = this.statusBarMode) === null || _d === void 0 ? void 0 : _d.hide();
                     }
+                    refreshIfDeclarative(this.settingsTab);
                 }
             }));
             // add the settings tab
@@ -5041,7 +5224,10 @@ class WorkspacesPlus extends obsidian.Plugin {
                 window.setTimeout(() => {
                     this.registerWorkspaceHotkeys();
                     this.setWorkspaceAttribute();
-                    this.addStatusBarIndicator.apply(this);
+                    if (this.settings.workspaceSwitcherStatusBar)
+                        this.addStatusBarIndicator.apply(this);
+                    this.updateVaultSwitcherIcon();
+                    this.maybeAnnounceVaultSwitcherIcon();
                     if (this.modesEnabled)
                         this.enableModesFeature();
                     if (this.settings.workspaceSwitcherRibbon) {
@@ -5072,19 +5258,24 @@ class WorkspacesPlus extends obsidian.Plugin {
         });
     }
     onunload() {
+        var _a, _b;
         if (this.modesEnabled) {
             let combinedSettings = this.mergeGlobalSettings();
             this.applySettings(combinedSettings);
         }
         delete document.body.dataset.workspaceMode;
         delete document.body.dataset.workspaceName;
+        (_a = this.vaultSwitcherIcon) === null || _a === void 0 ? void 0 : _a.remove();
+        (_b = this.bottomRibbonIconWorkspaces) === null || _b === void 0 ? void 0 : _b.remove();
         if (this.settings.replaceNativeRibbon && this.nativeWorkspaceRibbonItem) {
             this.nativeWorkspaceRibbonItem.show();
         }
     }
     loadSettings() {
         return __awaiter(this, void 0, void 0, function* () {
-            this.settings = Object.assign({}, DEFAULT_SETTINGS, (yield this.loadData()));
+            const savedData = (yield this.loadData());
+            this.isFreshInstall = savedData === null;
+            this.settings = Object.assign({}, DEFAULT_SETTINGS, savedData);
         });
     }
     saveSettings() {
@@ -5203,13 +5394,68 @@ class WorkspacesPlus extends obsidian.Plugin {
         if (!iconEl)
             return;
         const workspaceSettings = this.settings.showWorkspaceIconInStatusBar
-            ? this.utils.getWorkspaceSettings(this.utils.activeWorkspace)
+            ? this.utils.activeWorkspaceSettings()
             : null;
-        obsidian.setIcon(iconEl, (workspaceSettings === null || workspaceSettings === void 0 ? void 0 : workspaceSettings.icon) || DEFAULT_WORKSPACE_ICON);
-        if (workspaceSettings === null || workspaceSettings === void 0 ? void 0 : workspaceSettings.iconColor)
-            iconEl.style.color = workspaceSettings.iconColor;
-        else
-            iconEl.style.removeProperty("color");
+        applyWorkspaceIcon(iconEl, workspaceSettings);
+    }
+    // Off by default (see TOGGLE_TEXT.showWorkspaceIconNextToVaultSwitcher in settings.ts): adds a
+    // clickable-icon button -- styled like Obsidian's own help/settings buttons beside it, and
+    // opening the same workspace switcher as those buttons' own commands -- to the vault switcher
+    // at the bottom of the left sidebar, showing the active workspace's own icon/color (falling
+    // back to the plugin's default icon, same as updateStatusBarIcon() above, when the active
+    // workspace has no custom icon set, so the button never disappears once the setting is on).
+    // That row only exists on desktop (mobile uses a different, non-persistent vault chooser),
+    // hence the isMobile guard.
+    //
+    // The button element (and its click listener, registered once via registerDomEvent so unload
+    // cleans it up per the project's own DOM-listener convention) is created at most once per
+    // plugin load and kept around in this.vaultSwitcherIcon even while detached -- re-registering
+    // a listener on a brand-new element every call here would otherwise leak one registerDomEvent
+    // entry per workspace switch, since those are only ever cleaned up in bulk on unload, not
+    // individually. Loading a workspace's saved layout rebuilds the whole workspace tree --
+    // including the left sidedock this button lives in -- which detaches it from the document, so
+    // isConnected (not plain truthiness) is what decides whether to re-insert it into the freshly
+    // rebuilt container. Called on toggle and whenever the active workspace changes (see
+    // setWorkspaceName).
+    updateVaultSwitcherIcon() {
+        var _a;
+        if (this.app.isMobile)
+            return;
+        if (!this.settings.showWorkspaceIconNextToVaultSwitcher) {
+            (_a = this.vaultSwitcherIcon) === null || _a === void 0 ? void 0 : _a.remove();
+            return;
+        }
+        if (!this.vaultSwitcherIcon) {
+            this.vaultSwitcherIcon = createSpan("clickable-icon");
+            this.vaultSwitcherIcon.setAttribute("aria-label", "Switch workspace");
+            // See the matching comment in addStatusBarIndicator() -- data-tooltip-position, not
+            // aria-label-position, is what Obsidian's tooltip engine actually reads for placement.
+            this.vaultSwitcherIcon.setAttribute("data-tooltip-position", "top");
+            this.registerDomEvent(this.vaultSwitcherIcon, "click", evt => openWorkspaceMenu(this, evt));
+        }
+        if (!this.vaultSwitcherIcon.isConnected) {
+            const actionsEl = document.body.querySelector(".workspace-drawer-vault-actions");
+            if (!actionsEl)
+                return; // retried again next time setWorkspaceName fires
+            actionsEl.prepend(this.vaultSwitcherIcon);
+        }
+        applyWorkspaceIcon(this.vaultSwitcherIcon, this.utils.activeWorkspaceSettings());
+    }
+    // Shows a single, one-time Notice the first time an *existing* install loads after upgrading
+    // to a version with the vault switcher icon feature above, so users who'd otherwise never
+    // open Settings notice it's there. Skipped (but still marked seen, so it can never fire later)
+    // for a fresh install -- nothing to announce to someone who's never used an older version --
+    // and for mobile, where the feature itself is inert (see updateVaultSwitcherIcon()'s isMobile
+    // guard) and pointing users at a setting that doesn't even appear there would be confusing.
+    maybeAnnounceVaultSwitcherIcon() {
+        if (this.settings.hasSeenVaultSwitcherIconNotice)
+            return;
+        this.settings.hasSeenVaultSwitcherIconNotice = true;
+        void this.saveData(this.settings);
+        if (this.isFreshInstall || this.app.isMobile)
+            return;
+        new obsidian.Notice("Workspaces Plus: you can now show your active workspace's icon next to the vault switcher -- enable it under " +
+            "Settings → Workspaces Plus.", 10000);
     }
     get changeModeButton() {
         var _a;
@@ -5254,17 +5500,67 @@ class WorkspacesPlus extends obsidian.Plugin {
             (_b = this.nativeWorkspaceRibbonItem) === null || _b === void 0 ? void 0 : _b.show();
         }
     }
+    // See TOGGLE_TEXT.workspaceSwitcherRibbon / WORKSPACE_RIBBON_LOCATION_TEXT in settings.ts: the
+    // ribbon button (off by default) can sit either with the rest of the ribbon's icons (the
+    // "main" location, Obsidian's standard addRibbonIcon() placement) or pinned to the bottom of
+    // the ribbon by itself (updateBottomRibbonWorkspaceButton() below) -- mutually exclusive, so
+    // switching location hides whichever one isn't selected rather than showing both. Also called
+    // whenever the active workspace changes (see setWorkspaceName) so the icon stays current, the
+    // same way updateVaultSwitcherIcon() does for the vault switcher button -- falling back to the
+    // plugin's default icon when the active workspace has no custom icon set.
     toggleWorkspaceRibbonButton() {
-        var _a, _b;
-        if (this.settings.workspaceSwitcherRibbon) {
+        var _a, _b, _c;
+        const wantMain = this.settings.workspaceSwitcherRibbon && this.settings.workspaceSwitcherRibbonLocation !== "bottom";
+        if (wantMain) {
             if (!this.ribbonIconWorkspaces) {
                 this.ribbonIconWorkspaces = this.addRibbonIcon("pane-layout", "Manage workspaces", () => __awaiter(this, void 0, void 0, function* () { return new WorkspacesPlusPluginWorkspaceModal(this, this.settings, true).open(); }));
             }
+            applyWorkspaceIcon(this.ribbonIconWorkspaces, this.utils.activeWorkspaceSettings());
             (_a = this.ribbonIconWorkspaces) === null || _a === void 0 ? void 0 : _a.show();
         }
         else {
             (_b = this.ribbonIconWorkspaces) === null || _b === void 0 ? void 0 : _b.hide();
         }
+        const wantBottom = this.settings.workspaceSwitcherRibbon && this.settings.workspaceSwitcherRibbonLocation === "bottom";
+        if (wantBottom) {
+            this.updateBottomRibbonWorkspaceButton();
+        }
+        else {
+            (_c = this.bottomRibbonIconWorkspaces) === null || _c === void 0 ? void 0 : _c.hide();
+        }
+    }
+    // addRibbonIcon() only ever appends into the ribbon's main, scrollable icon stack -- there's no
+    // public option to place an icon in the ribbon's own .side-dock-settings element instead, the
+    // separate container Obsidian pins to the bottom of the ribbon via CSS (margin-top: auto),
+    // normally reserved for things like a "hide ribbon" control. This replicates Obsidian's own
+    // ribbon button markup (createDiv("clickable-icon side-dock-ribbon-action"), setIcon(), and
+    // setTooltip() with the same {placement: "right"} ribbon buttons use) by hand to render into
+    // that container instead. Created (and its click listener registered, via registerDomEvent)
+    // at most once per plugin load, then just re-inserted whenever it's detached -- same reasoning
+    // as updateVaultSwitcherIcon() above: re-registering a listener on a fresh element every call
+    // would leak one registerDomEvent entry per call, since those are only cleaned up in bulk on
+    // unload, not individually. Also re-applies the active workspace's own icon/color (falling back
+    // to the plugin's default icon when unset) every call, the same way updateVaultSwitcherIcon()
+    // does, so it stays current as the active workspace changes (see setWorkspaceName).
+    updateBottomRibbonWorkspaceButton() {
+        if (!this.bottomRibbonIconWorkspaces) {
+            this.bottomRibbonIconWorkspaces = createDiv("clickable-icon side-dock-ribbon-action");
+            obsidian.setTooltip(this.bottomRibbonIconWorkspaces, "Switch workspace", { placement: "right" });
+            // Opens the lightweight Menu (see workspaceMenu.ts), not the full switcher modal -- this
+            // button only exists pinned to the ribbon's own bottom-left corner (see
+            // toggleWorkspaceRibbonButton()'s wantBottom branch above), the same awkward-mouse-trip
+            // corner the vault switcher icon sits in. The ribbon's "main" location (addRibbonIcon(),
+            // scrollable ribbon stack) still opens the modal -- it isn't pinned to a screen corner.
+            this.registerDomEvent(this.bottomRibbonIconWorkspaces, "click", evt => openWorkspaceMenu(this, evt));
+        }
+        if (!this.bottomRibbonIconWorkspaces.isConnected) {
+            const settingsEl = document.body.querySelector(".side-dock-settings");
+            if (!settingsEl)
+                return; // retried again next time toggleWorkspaceRibbonButton() runs
+            settingsEl.appendChild(this.bottomRibbonIconWorkspaces);
+        }
+        applyWorkspaceIcon(this.bottomRibbonIconWorkspaces, this.utils.activeWorkspaceSettings());
+        this.bottomRibbonIconWorkspaces.show();
     }
     toggleModeRibbonButton() {
         var _a, _b;
@@ -5315,6 +5611,23 @@ class WorkspacesPlus extends obsidian.Plugin {
         this.statusBarMode = null;
         this.app.commands.removeCommand(`${this.manifest.id}:"open-workspaces-plus-modes"`);
     }
+    // On by default (see TOGGLE_TEXT.workspaceSwitcherStatusBar in settings.ts): toggles the
+    // workspace switcher status bar item -- now optional since the vault switcher icon above
+    // offers an alternative entry point. Reuses the same item (created once, via
+    // addStatusBarIndicator(), which no-ops if it already exists) across toggles instead of
+    // detaching and recreating it, for the same reason updateVaultSwitcherIcon() above does:
+    // avoids re-registering its click listener every time. Only affects the "workspace" item, not
+    // the separate "mode" one enableModesFeature() manages.
+    toggleWorkspaceStatusBarItem() {
+        var _a, _b;
+        if (this.settings.workspaceSwitcherStatusBar) {
+            this.addStatusBarIndicator("workspace");
+            (_a = this.statusBarWorkspace) === null || _a === void 0 ? void 0 : _a.show();
+        }
+        else {
+            (_b = this.statusBarWorkspace) === null || _b === void 0 ? void 0 : _b.hide();
+        }
+    }
     addStatusBarIndicator(modalType = "workspace") {
         let statusBarItem;
         const itemName = modalType == "mode" ? "statusBarMode" : "statusBarWorkspace";
@@ -5324,7 +5637,11 @@ class WorkspacesPlus extends obsidian.Plugin {
             statusBarItem = this[itemName] = this.addStatusBarItem();
         statusBarItem.addClass(`${modalType}-switcher`);
         statusBarItem.setAttribute("aria-label", `Switch ${modalType}`);
-        statusBarItem.setAttribute("aria-label-position", "top");
+        // Obsidian's tooltip engine reads data-tooltip-position, not aria-label-position (that name
+        // isn't consulted anywhere in its tooltip code) -- without it the tooltip defaults to
+        // "bottom" placement, which has nowhere to go below a status bar item sitting at the very
+        // bottom of the window, so it gets clamped back up on top of (covering) the item itself.
+        statusBarItem.setAttribute("data-tooltip-position", "top");
         // create the status bar icon
         const icon = statusBarItem.createSpan("status-bar-item-segment icon");
         modalType == "workspace" ? obsidian.setIcon(icon, "pane-layout") : obsidian.setIcon(icon, "gear"); // inject svg icon
@@ -5334,15 +5651,20 @@ class WorkspacesPlus extends obsidian.Plugin {
         let modeText = this.utils.getActiveModeDisplayName();
         statusBarItem.createSpan({
             cls: "status-bar-item-segment name",
-            text: !this.isNativePluginEnabled
-                ? "Error: The Workspaces core plugin is disabled"
-                : modalType == "workspace"
-                    ? this.utils.activeWorkspace
-                    : modeText,
+            text: modalType == "workspace" ? this.utils.activeWorkspace : modeText,
             prepend: false,
         });
         // register click handler
         statusBarItem.addEventListener("click", evt => this.onStatusBarClick(evt, modalType));
+        // Nothing to switch between without the core plugin -- rather than showing a status bar
+        // item that just says so (and does nothing on click, see onStatusBarClick above), keep it
+        // hidden until the core plugin is enabled. Still creating the item (rather than skipping it
+        // outright) keeps this[itemName] a reliable "setup already ran" marker -- disableModesFeature
+        // depends on statusBarMode being set exactly when enableModesFeature ran, regardless of
+        // whether the core plugin happened to be enabled at the time. The "change" listener in
+        // onload() shows it (and refreshes its text) once the core plugin is enabled.
+        if (!this.isNativePluginEnabled)
+            statusBarItem.hide();
     }
     onStatusBarClick(evt, modalType) {
         if (!this.isNativePluginEnabled)
@@ -5427,12 +5749,6 @@ class WorkspacesPlus extends obsidian.Plugin {
             });
         }
     }
-    setLoadingStatus() {
-        this.workspaceLoading = true;
-        window.setTimeout(() => {
-            this.workspaceLoading = false;
-        }, 2000);
-    }
     updateGlobalSettings() {
         this.settings.globalSettings = Object.assign({}, this.settings.globalSettings, this.app.vault.config);
         void this.saveData(this.settings);
@@ -5452,7 +5768,7 @@ class WorkspacesPlus extends obsidian.Plugin {
             saveWorkspace(old) {
                 return function saveWorkspace(workspaceName, ...etc) {
                     // TODO: Does this prevent saving a workspace with no name?
-                    if (!workspaceName || !plugin.isNativePluginEnabled)
+                    if (!workspaceName || !plugin.isNativePluginEnabled || plugin.workspaceLoading)
                         return;
                     let settings;
                     settings = plugin.utils.getWorkspaceSettings(workspaceName);
@@ -5476,9 +5792,10 @@ class WorkspacesPlus extends obsidian.Plugin {
             },
             loadWorkspace(old) {
                 return function loadWorkspace(workspaceName, ...etc) {
-                    if (!workspaceName || !plugin.isNativePluginEnabled)
+                    if (!workspaceName || !plugin.isNativePluginEnabled || !this.workspaces[workspaceName])
                         return;
-                    plugin.setLoadingStatus();
+                    const generation = ++plugin.workspaceLoadGeneration;
+                    plugin.workspaceLoading = true;
                     let result;
                     if (plugin.modesEnabled && plugin.utils.isMode(workspaceName)) {
                         // if the workspace being loaded is a mode, invoke the mode loader
@@ -5490,9 +5807,6 @@ class WorkspacesPlus extends obsidian.Plugin {
                         const workspace = this.workspaces[workspaceName];
                         if (workspace) {
                             this.activeWorkspace = workspaceName;
-                            // Guards against a rapid second switch superseding this one while its restore
-                            // chain is still in flight (see the generation checks below).
-                            const generation = ++plugin.workspaceLoadGeneration;
                             // Restore tracked files, then overrides -- sequential (not Promise.all) is
                             // intentional: when the same leaf is both tracked and overridden, the override
                             // must win, which only holds if it's applied after restoreOpenFiles.
@@ -5501,7 +5815,7 @@ class WorkspacesPlus extends obsidian.Plugin {
                                     .restoreOpenFiles(workspaceName, workspace)
                                     .then(() => plugin.utils.applyFileOverrides(workspaceName, workspace))
                                 : plugin.utils.applyFileOverrides(workspaceName, workspace);
-                            restore
+                            result = restore
                                 .catch((e) => {
                                 // Swallow and continue to changeLayout() regardless -- both
                                 // restoreOpenFiles and applyFileOverrides already isolate per-leaf
@@ -5510,8 +5824,10 @@ class WorkspacesPlus extends obsidian.Plugin {
                                 console.error("failed to restore files:", e);
                             })
                                 .then(() => __awaiter(this, void 0, void 0, function* () {
+                                yield plugin.utils.waitForLayoutReady();
                                 // A newer switch started while restore was running -- applying this
                                 // (now-stale) layout would revert the user's screen back to it.
+                                // No await between this check and changeLayout(), so they can't interleave.
                                 if (generation !== plugin.workspaceLoadGeneration)
                                     return;
                                 // Captured here, right before use, rather than at the top of loadWorkspace --
@@ -5553,15 +5869,39 @@ class WorkspacesPlus extends obsidian.Plugin {
                                 })));
                                 if (generation === plugin.workspaceLoadGeneration)
                                     this.saveData();
-                            }))
-                                .catch((e) => {
-                                console.error("failed to apply workspace layout:", e);
-                            });
+                            }));
                         }
                     }
                     this.app.workspace.trigger("workspace-load", workspaceName);
-                    return result;
+                    return Promise.resolve(result).then(() => {
+                        if (generation === plugin.workspaceLoadGeneration)
+                            plugin.workspaceLoading = false;
+                    }, (e) => {
+                        // Keep saves blocked if the label and visible layout may still disagree.
+                        console.error("failed to apply workspace layout:", e);
+                    });
                 };
+            },
+        }));
+    }
+    // Ribbon drags/hide/unhide don't fire "layout-change" (onLayoutChange's event), so without
+    // this, auto-save on change never captures a reordered or hidden ribbon icon. Obsidian's own
+    // drag-to-reorder calls leftRibbon.onChange(true) directly; wrap it instead of synthesizing a
+    // "layout-change" event, since other plugins (e.g. Commander) listen for that event themselves.
+    // Other plugins (Commander included) patch this same property too, but with a hand-rolled
+    // save-original/restore-if-still-mine pattern that leaks if it's not the topmost wrapper at
+    // unload time. Use around() (as installWorkspaceHooks does above) instead: its remover always
+    // falls through to the original regardless of wrap/unwrap order, so this stays safe no matter
+    // which plugin wraps or unwraps first.
+    installRibbonSaveHook() {
+        const ribbon = this.app.workspace.leftRibbon;
+        if (!ribbon || typeof ribbon.onChange !== "function")
+            return;
+        this.register(around(ribbon, {
+            onChange: old => (persist) => {
+                old.call(ribbon, persist);
+                if (persist)
+                    this.onLayoutChange();
             },
         }));
     }
